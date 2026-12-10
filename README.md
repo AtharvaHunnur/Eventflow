@@ -25,14 +25,14 @@ Organizers of conferences, college fests, workshops, and meetups frequently rely
 
 ### Architecture & Frontend–Backend Communication
 - Strictly decoupled **SPA frontend** (`frontend/`) and **REST API backend** (`backend/`).
-- In local development, Vite (`http://localhost:5173`) proxies `/api/*` and `/media/*` requests to Django (`http://127.0.0.1:8000`).
+- In local development, Vite (`http://localhost:5173`) proxies `/api/*`, `/media/*`, `/django-admin/*`, and `/static/*` requests to Django (`http://127.0.0.1:8000`).
 - In production, Axios communicates over HTTPS using `VITE_API_BASE_URL` with JWT Bearer authentication (`Authorization: Bearer <access_token>`), automatic refresh-token rotation, and CORS/CSRF protection.
 
 ---
 
 ## B. Complete Project Structure
 
-### Current Repository Layout (Phase 3)
+### Repository Layout
 ```text
 EventManagement/
 ├── .env.example                  # Template of all backend and frontend environment variables
@@ -43,7 +43,7 @@ EventManagement/
 │   ├── requirements.txt          # Pinned Python dependencies
 │   ├── config/
 │   │   ├── settings.py           # Environment-driven Django, DRF, SimpleJWT, AUTH_USER_MODEL, CORS, Storage & Email config
-│   │   ├── urls.py               # Root URL router (/api/health/, /api/auth/, /api/organization/, /api/events/, /api/dashboard/)
+│   │   ├── urls.py               # Root URL router (/django-admin/, /api/health/, /api/auth/, /api/organization/, /api/events/, /api/dashboard/, /api/admin/, /api/public/, /api/)
 │   │   ├── validators.py         # Pillow-backed image & document upload validation (extension, size, decoding)
 │   │   ├── wsgi.py / asgi.py
 │   │   └── tests.py              # Health endpoint test
@@ -61,7 +61,7 @@ EventManagement/
 │   ├── events/
 │   │   ├── models.py             # Event, EventImage, EventPage, PageSection, EventReport models
 │   │   ├── services.py           # Default EventPage & PageSection initializer (ensure_default_event_page)
-│   │   ├── serializers.py        # Event, EventImage, EventPage, PageSection, PublicEventSerializer, EventReportSerializer
+│   │   ├── serializers.py        # Event, EventImage, EventPage, PageSection, PublicEventSummarySerializer, PublicEventSerializer, EventReportSerializer
 │   │   ├── views.py              # Event CRUD, gallery, status, builder & public event/report views
 │   │   ├── urls.py / public_urls.py # /api/events/* and /api/public/events/*
 │   │   ├── admin.py / tests.py
@@ -101,40 +101,39 @@ EventManagement/
         │   ├── builder/          # SortableSectionList.jsx (dnd-kit + up/down), SectionEditorPanel.jsx, ThemeCustomizer.jsx
         │   ├── formBuilder/      # DynamicFormRenderer.jsx, FieldEditorPanel.jsx
         │   └── templates/        # LandingPageRenderer.jsx, TemplateModernConference.jsx, TemplateMinimalProfessional.jsx
-        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage, ProfilePage, EventListPage, CreateEventPage, EditEventPage, EventDetailPage, LandingPageBuilderPage, FormBuilderPage, TicketManagementPage, ParticipantsPage, EventAnalyticsPage, PublicEventPage, RegistrationConfirmationPage, VerifyRegistrationPage, AdminLoginPage, AdminDashboardPage, AdminOrganizationsPage, AdminEventsPage, NotFoundPage
+        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage, ProfilePage, EventListPage, CreateEventPage, EditEventPage, EventDetailPage, LandingPageBuilderPage, FormBuilderPage, TicketManagementPage, ParticipantsPage, EventAnalyticsPage, PublicEventPage, RegistrationConfirmationPage, VerifyRegistrationPage, AdminDashboardPage, AdminOrganizationsPage, AdminEventsPage, NotFoundPage (plus legacy AdminLoginPage.jsx superseded by /login)
 ```
 
 ---
 
 ## C. Frontend Page & Navigation Documentation
 
-### Planned Route Mapping Table
-*(Routes marked `[Implemented]` are active in code; `[Planned]` routes will be implemented in Phases 2–9.)*
+### Frontend Route Mapping Table
 
 | Route URL | Page / Component | User Role | Auth | Entry / Navigation Flow | Status |
 |---|---|---|---|---|---|
 | `/` | `HomePage` | Public | None | Public Events Directory displaying all live published events with search, category & mode filters | Implemented |
 | `/login` | `LoginPage` | Public | None | Unified login for Organization (`/dashboard`) & Platform Admin (`/admin`) | Implemented |
-| `/signup` | `SignupPage` | Public | None | Login/CTA → Multipart Signup (with optional logo) → `/dashboard` | Implemented (Phase 2) |
-| `/dashboard` | `DashboardPage` | Organization | JWT (`organization`) | Login/Signup → Real-time ORM metrics, upcoming/past events, recent registrations | Implemented (Phase 3) |
-| `/profile` | `ProfilePage` | Organization | JWT (`organization`) | Sidebar / TopNavbar profile dropdown → Edit Org Profile | Implemented (Phase 2) |
-| `/events` | `EventListPage` | Organization | JWT (`organization`) | Sidebar → Events (search, status filter, delete confirm) | Implemented (Phase 3) |
-| `/events/create` | `CreateEventPage` | Organization | JWT (`organization`) | Dashboard/Events → 6-Step `EventWizard` → `/events/:id` | Implemented (Phase 3) |
-| `/events/:id` | `EventDetailPage` | Organization | JWT (`organization`) | Event List → `EventWorkspaceLayout` Overview, Status Controls & Gallery | Implemented (Phase 3) |
-| `/events/:id/edit` | `EditEventPage` | Organization | JWT (`organization`) | Event Workspace → 6-Step `EventWizard` (Edit mode) → `/events/:id` | Implemented (Phase 3) |
-| `/events/:id/builder` | `LandingPageBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Visual Landing Page Builder (`dnd-kit`, 9 sections, 2 templates, live Desktop/Mobile preview) | Implemented (Phase 4) |
-| `/events/:id/form-builder` | `FormBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Dynamic Form Builder (11 presets, 10 types, dnd-kit + live validation preview) | Implemented (Phase 5) |
-| `/events/:id/tickets` | `TicketManagementPage` | Organization | JWT (`organization`) | Event Tabs → Ticket Categories, Capacity Limits & Registration Window | Implemented (Phase 6) |
-| `/events/:id/participants` | `ParticipantsPage` | Organization | JWT (`organization`) | Event Tabs → Paginated Participants, Search, Filters, Detail Modal & CSV Export | Implemented (Phase 8) |
-| `/events/:id/analytics` | `EventAnalyticsPage` | Organization | JWT (`organization`) | Event Tabs → Recharts Registration Trends & Ticket Category Charts | Implemented (Phase 8) |
-| `/event/:slug` | `PublicEventPage` | Public | None | Public Share URL → Dynamic Template, Seat Availability, Ticket Picker & Registration Submission | Implemented (Phase 7) |
-| `/event/:slug/confirmation/:verificationToken` | `RegistrationConfirmationPage` | Public | None | Registration Submit → Confirmation, QR Code & Downloadable PNG Ticket | Implemented (Phase 7) |
-| `/verify/:verificationToken` | `VerifyRegistrationPage` | Public | None | QR Scan URL → Safe Ticket Verification Status (no PII exposed) | Implemented (Phase 7) |
+| `/signup` | `SignupPage` | Public | None | Navbar/Login CTA → Multipart Signup (with optional logo) → `/dashboard` | Implemented |
+| `/dashboard` | `DashboardPage` | Organization | JWT (`organization`) | Login/Signup → Bento KPI metrics, upcoming schedule, past archive & recent registrations | Implemented |
+| `/profile` | `ProfilePage` | Organization | JWT (`organization`) | Top Command Bar / Avatar Menu → Organization Settings & Logo | Implemented |
+| `/events` | `EventListPage` | Organization | JWT (`organization`) | Top Command Bar → Horizontal Event Row Cards (search, status pills, quick jump, delete confirm) | Implemented |
+| `/events/create` | `CreateEventPage` | Organization | JWT (`organization`) | Command Bar `+ New Event` → 6-Step Vertical-Rail `EventWizard` → `/events/:id` | Implemented |
+| `/events/:id` | `EventDetailPage` | Organization | JWT (`organization`) | Event List → `EventWorkspaceLayout` Overview, Quick Launch Cards, Status Controls & Gallery | Implemented |
+| `/events/:id/edit` | `EditEventPage` | Organization | JWT (`organization`) | Event Workspace Pill Dock (`Settings`) → 6-Step `EventWizard` (Edit mode) → `/events/:id` | Implemented |
+| `/events/:id/builder` | `LandingPageBuilderPage` | Organization | JWT (`organization`) | Event Pill Dock (`Page Studio`) → Visual Builder (`dnd-kit`, 9 sections, 2 templates, Desktop/Mobile preview) | Implemented |
+| `/events/:id/form-builder` | `FormBuilderPage` | Organization | JWT (`organization`) | Event Pill Dock (`Form Schema`) → Dynamic Form Builder (11 presets, 10 types, `dnd-kit` + live preview) | Implemented |
+| `/events/:id/tickets` | `TicketManagementPage` | Organization | JWT (`organization`) | Event Pill Dock (`Tickets`) → Free Ticket Categories, Capacity Limits & Registration Window | Implemented |
+| `/events/:id/participants` | `ParticipantsPage` | Organization | JWT (`organization`) | Event Pill Dock (`Attendees`) → Paginated Table, Search/Filters, Right Inspector Drawer & CSV Export | Implemented |
+| `/events/:id/analytics` | `EventAnalyticsPage` | Organization | JWT (`organization`) | Event Pill Dock (`Analytics`) → Recharts `AreaChart` Trends & `BarChart` Category Breakdown | Implemented |
+| `/event/:slug` | `PublicEventPage` | Public | None | Public Share URL → Dynamic Template, Seat Availability, Ticket Picker & Registration Submission | Implemented |
+| `/event/:slug/confirmation/:verificationToken` | `RegistrationConfirmationPage` | Public | None | Registration Submit → Perforated Entry Pass, QR Code & Downloadable PNG Ticket | Implemented |
+| `/verify/:verificationToken` | `VerifyRegistrationPage` | Public | None | QR Scan URL → Safe Ticket Verification Status (no PII exposed) | Implemented |
 | `/admin/login` | Redirect (`Navigate`) | Public | None | Redirects seamlessly to unified `/login` | Implemented |
-| `/admin` | `AdminDashboardPage` | Admin | JWT (`admin`) | Admin Login → Platform Overview Metrics | Implemented (Phase 9) |
-| `/admin/organizations` | `AdminOrganizationsPage` | Admin | JWT (`admin`) | Admin Sidebar → Search & Activate/Deactivate Organizations | Implemented (Phase 9) |
-| `/admin/events` | `AdminEventsPage` | Admin | JWT (`admin`) | Admin Sidebar → Moderate/Takedown Events & View Reports | Implemented (Phase 9) |
-| `*` | `NotFoundPage` | Any | None | Unmatched routes → 404 screen with link to `/` | Implemented (Phase 2) |
+| `/admin` | `AdminDashboardPage` | Admin | JWT (`admin`) | Unified Login (`role=admin`) → Platform Overview Metrics | Implemented |
+| `/admin/organizations` | `AdminOrganizationsPage` | Admin | JWT (`admin`) | Admin Top Console → Search & Activate/Deactivate Organizations | Implemented |
+| `/admin/events` | `AdminEventsPage` | Admin | JWT (`admin`) | Admin Top Console → Moderate/Takedown Events & View Reports | Implemented |
+| `*` | `NotFoundPage` | Any | None | Unmatched routes → 404 screen with link to `/` | Implemented |
 
 ---
 
@@ -150,7 +149,7 @@ EventManagement/
 
 ## E. Backend API Documentation
 
-### Implemented Endpoints (Phases 1–3)
+### Complete Backend API Reference
 
 | Method | Endpoint | Auth / Permission | Purpose | Consuming Page |
 |---|---|---|---|---|
@@ -199,7 +198,7 @@ EventManagement/
 
 ## F. Database Documentation & ER Diagram
 
-*(Models will be created and migrated starting in Phase 2. Below is the designed relational schema.)*
+Implemented relational schema across 5 Django apps (`accounts`, `organizations`, `events`, `registrations`, `dashboard`), managed exclusively via Django ORM and migrations.
 
 ```mermaid
 erDiagram
@@ -329,6 +328,21 @@ erDiagram
         string original_filename
         int file_size
     }
+    EventImage {
+        bigint id PK
+        bigint event_id FK
+        string image
+        string caption
+        int display_order
+    }
+    EventReport {
+        bigint id PK
+        bigint event_id FK
+        string reporter_email
+        string reason
+        text details
+        string status
+    }
 ```
 
 ---
@@ -387,13 +401,16 @@ npm install
 npm run dev
 ```
 
-### Optional Demo Data & Test Credentials
+### Optional Demo Data, Unified Login & Database Portal
 To populate a ready-to-demo organization, published event (`/event/techfest-2027`), dynamic form, ticket tiers, and platform admin account locally:
 ```bash
 .\venv\Scripts\python.exe manage.py seed_demo
 ```
+- **Unified Login URL:** `http://localhost:5173/login` (automatically routes to `/dashboard` for organizations or `/admin` for platform administrators)
 - **Organization Demo Account:** `demo@technova.org` / `DemoOrg#2027`
 - **Platform Admin Account:** `admin@eventflow.org` / `AdminPass#2027`
+- **Django Database Admin Portal:** `http://localhost:5173/django-admin/` (proxied by Vite) or `http://127.0.0.1:8000/django-admin/` using the Platform Admin credentials above.
+- **SQLite File:** `backend/db.sqlite3` (inspectable via `manage.py shell`, `manage.py dbshell`, or any SQLite viewer).
 
 ---
 
@@ -456,16 +473,17 @@ To populate a ready-to-demo organization, published event (`/event/techfest-2027
   - `PlatformAdminTests`: ordinary organization blocked (`403`) from `/api/admin/*`, admin overview counts, event takedown removing public visibility (`404`), and organization deactivation blocking org API access (`403`).
 - **Demo Seeder & Static Collection:** Verified `python manage.py seed_demo` and `python manage.py collectstatic --noinput` (`154 static files copied`).
 - **Live Local HTTP End-to-End Smoke Test:** Started Django `runserver` on `127.0.0.1:8011` and verified `GET /api/health/` (`ok`), `GET /api/public/events/techfest-2027/`, `POST /api/auth/login/` (`demo@technova.org`), and `GET /api/dashboard/` (`total_events=1`, `total_registrations=2`).
-- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `7.87s` (`dist/assets/index-CKrOigh6.js` `912.77 kB`).
+- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `8.85s` (`dist/assets/index-CKrOigh6.js` `912.77 kB`) after adding `/django-admin` and `/static` Vite dev proxies.
 - **Latest Full Backend Run:** `Ran 26 tests in 20.578s — OK` (including `PublicEventDirectoryTests`).
 
 ---
 
 ## L. Development Changelog
 
-### v1.2.0 — Unified Login & Public Events Directory Homepage (2026-12-10)
+### v1.2.0 — Unified Login, Public Events Directory & Database Portal Proxy (2026-12-10)
 - **Unified Login:** Updated `POST /api/auth/login/` and `LoginPage.jsx` so organizations and platform administrators sign in from `/login` and automatically route to `/dashboard` or `/admin`.
 - **Public Events Directory:** Added `GET /api/public/events/` (`PublicEventListView`) and replaced the static landing hero on `/` (`HomePage.jsx`) with a live searchable, filterable public event directory for first-time visitors.
+- **Vite Dev Proxy:** Added `/django-admin` and `/static` proxies in `frontend/vite.config.js` so `http://localhost:5173/django-admin/` opens the Django database portal directly.
 
 ### v1.1.0 — UI Architecture & Design System Redesign (2026-12-10)
 - **Design System:** Replaced generic indigo/slate boilerplate with a warm alabaster (`#F7F6F2`), charcoal ink (`#18181B`), and deep emerald (`#0D6E5B`) editorial palette paired with `Plus Jakarta Sans`, `Instrument Serif`, and `JetBrains Mono`.
