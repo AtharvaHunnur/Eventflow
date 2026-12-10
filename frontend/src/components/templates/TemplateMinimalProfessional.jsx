@@ -7,8 +7,8 @@ export default function TemplateMinimalProfessional({
   registrationSlot = null,
   isPreview = false,
 }) {
-  const primary = theme.primary_color || '#0F766E';
-  const accent = theme.accent_color || '#0F172A';
+  const primary = theme.primary_color || '#0D6E5B';
+  const accent = theme.accent_color || '#18181B';
   const bg = theme.background_color || '#FFFFFF';
   const font = theme.font_family || 'Playfair Display';
 

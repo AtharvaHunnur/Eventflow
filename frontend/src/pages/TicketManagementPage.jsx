@@ -300,20 +300,20 @@ export default function TicketManagementPage() {
                 return (
                   <div
                     key={ticket.id}
-                    className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3"
+                    className="p-5 rounded-2xl border border-stone-200 bg-stone-50/60 space-y-3"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <div className="flex items-center gap-2">
-                          <Ticket className="h-4 w-4 text-indigo-600" />
-                          <h3 className="font-semibold text-slate-900">{ticket.name}</h3>
+                          <Ticket className="h-4 w-4 text-emerald-700" />
+                          <h3 className="font-bold text-zinc-900">{ticket.name}</h3>
                           <Badge tone="success">Free</Badge>
-                          <Badge tone={ticket.is_available ? 'info' : 'warning'}>
+                          <Badge tone={ticket.is_available ? 'info' : 'warning'} dot>
                             {ticket.is_available ? 'Open' : 'Paused'}
                           </Badge>
                         </div>
                         {ticket.description && (
-                          <p className="text-xs text-slate-600 mt-1">{ticket.description}</p>
+                          <p className="text-xs text-zinc-600 mt-1">{ticket.description}</p>
                         )}
                       </div>
 
@@ -321,7 +321,7 @@ export default function TicketManagementPage() {
                         <button
                           type="button"
                           onClick={() => startEditTicket(ticket)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:bg-white hover:text-slate-800"
+                          className="p-1.5 rounded-lg text-zinc-500 hover:bg-white hover:text-zinc-900"
                           title="Edit"
                         >
                           <Pencil className="h-4 w-4" />
@@ -329,7 +329,7 @@ export default function TicketManagementPage() {
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(ticket)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                          className="p-1.5 rounded-lg text-zinc-500 hover:bg-rose-50 hover:text-rose-600"
                           title="Delete"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -338,17 +338,17 @@ export default function TicketManagementPage() {
                     </div>
 
                     <div className="space-y-1">
-                      <div className="flex justify-between text-xs text-slate-600">
+                      <div className="flex justify-between text-xs text-zinc-600 font-mono">
                         <span>
                           {ticket.sold_count} / {ticket.total_quantity} claimed
                         </span>
-                        <span className="font-semibold text-slate-900">
+                        <span className="font-bold text-zinc-900">
                           {ticket.remaining_seats} seats left
                         </span>
                       </div>
-                      <div className="h-2 rounded-full bg-slate-200 overflow-hidden">
+                      <div className="h-2 rounded-full bg-stone-200 overflow-hidden">
                         <div
-                          className="h-full bg-indigo-600 rounded-full transition-all"
+                          className="h-full bg-emerald-700 rounded-full transition-all"
                           style={{ width: `${pct}%` }}
                         />
                       </div>

@@ -52,12 +52,12 @@ export default function LoginPage() {
 
   return (
     <AuthLayout
-      title="Organization Sign In"
-      subtitle="Access your organization dashboard, events, and participant analytics."
+      title="Sign in to your workspace"
+      subtitle="Manage your events, customize landing pages, and track attendee registrations."
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {serverError && (
-          <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700">
+          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
             {serverError}
           </div>
         )}
@@ -84,26 +84,25 @@ export default function LoginPage() {
           error={errors.password}
         />
 
-        <Button type="submit" className="w-full" loading={submitting}>
-          Sign In
+        <Button type="submit" variant="primary" size="lg" className="w-full" loading={submitting}>
+          Sign In to Studio
         </Button>
       </form>
 
-      <div className="mt-6 pt-5 border-t border-slate-200 text-center space-y-2 text-sm text-slate-600">
+      <div className="mt-6 pt-5 border-t border-stone-200 text-center space-y-2 text-sm text-zinc-600">
         <p>
           New organization?{' '}
-          <Link to="/signup" className="font-semibold text-indigo-600 hover:text-indigo-700">
+          <Link to="/signup" className="font-semibold text-emerald-700 hover:text-emerald-800">
             Create an account
           </Link>
         </p>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-zinc-500">
           Platform Administrator?{' '}
-          <Link to="/admin/login" className="font-medium text-slate-700 hover:text-indigo-600">
-            Admin Console
+          <Link to="/admin/login" className="font-semibold text-zinc-800 hover:text-emerald-700">
+            Open Admin Console
           </Link>
         </p>
       </div>
     </AuthLayout>
   );
 }
-

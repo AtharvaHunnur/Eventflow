@@ -3,9 +3,9 @@ from django.db import transaction
 from .models import EventPage, PageSection
 
 DEFAULT_THEME_CONFIG = {
-    'primary_color': '#4F46E5',
-    'accent_color': '#0F172A',
-    'background_color': '#F8FAFC',
+    'primary_color': '#0D6E5B',
+    'accent_color': '#18181B',
+    'background_color': '#F7F6F2',
     'font_family': 'Inter',
 }
 

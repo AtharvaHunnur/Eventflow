@@ -81,37 +81,43 @@ export default function EventAnalyticsPage() {
       actionLoading={actionLoading}
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card padding="p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+        <Card padding="p-5" className="border-t-4 border-t-zinc-900">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-zinc-500">
             <span>Total Registrations</span>
-            <Users className="h-4 w-4 text-indigo-600" />
+            <Users className="h-4 w-4 text-emerald-700" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900">{stats.total_registrations}</p>
+          <p className="mt-2 text-3xl font-extrabold font-mono text-zinc-900">
+            {stats.total_registrations}
+          </p>
         </Card>
 
-        <Card padding="p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+        <Card padding="p-5" className="border-t-4 border-t-emerald-700">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-zinc-500">
             <span>Seats Remaining</span>
-            <Ticket className="h-4 w-4 text-emerald-600" />
+            <Ticket className="h-4 w-4 text-emerald-700" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900">{stats.seats_remaining}</p>
+          <p className="mt-2 text-3xl font-extrabold font-mono text-zinc-900">
+            {stats.seats_remaining}
+          </p>
         </Card>
 
-        <Card padding="p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Maximum Capacity</span>
-            <Gauge className="h-4 w-4 text-sky-600" />
+        <Card padding="p-5" className="border-t-4 border-t-amber-600">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            <span>Max Capacity</span>
+            <Gauge className="h-4 w-4 text-amber-600" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900">{stats.max_capacity}</p>
+          <p className="mt-2 text-3xl font-extrabold font-mono text-zinc-900">
+            {stats.max_capacity}
+          </p>
         </Card>
 
-        <Card padding="p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Registration Status</span>
-            <CheckCircle2 className="h-4 w-4 text-indigo-600" />
+        <Card padding="p-5" className="border-t-4 border-t-stone-400">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            <span>Status</span>
+            <CheckCircle2 className="h-4 w-4 text-emerald-700" />
           </div>
-          <div className="mt-2.5">
-            <Badge tone={stats.can_register ? 'success' : 'warning'}>
+          <div className="mt-3">
+            <Badge tone={stats.can_register ? 'success' : 'warning'} dot>
               {stats.can_register ? 'Open' : 'Closed / Unavailable'}
             </Badge>
           </div>
@@ -140,9 +146,9 @@ export default function EventAnalyticsPage() {
                   <Area
                     type="monotone"
                     dataKey="count"
-                    stroke="#4F46E5"
-                    fill="#E0E7FF"
-                    strokeWidth={2}
+                    stroke="#0D6E5B"
+                    fill="#D1FAE5"
+                    strokeWidth={2.5}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -168,11 +174,11 @@ export default function EventAnalyticsPage() {
                   <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
                   <Tooltip />
-                  <Bar dataKey="sold_count" name="Registered" fill="#4F46E5" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="sold_count" name="Registered" fill="#0D6E5B" radius={[6, 6, 0, 0]} />
                   <Bar
                     dataKey="remaining_seats"
                     name="Remaining"
-                    fill="#CBD5E1"
+                    fill="#D6D3CD"
                     radius={[6, 6, 0, 0]}
                   />
                 </BarChart>

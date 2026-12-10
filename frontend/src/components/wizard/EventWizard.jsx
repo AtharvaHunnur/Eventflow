@@ -7,12 +7,12 @@ import Select from '../ui/Select';
 import Textarea from '../ui/Textarea';
 
 const STEPS = [
-  { id: 1, title: 'Basic Info' },
-  { id: 2, title: 'Schedule' },
-  { id: 3, title: 'Location' },
-  { id: 4, title: 'Organizer' },
-  { id: 5, title: 'Media' },
-  { id: 6, title: 'Review' },
+  { id: 1, title: 'Basic Info', desc: 'Title, category & URL slug' },
+  { id: 2, title: 'Schedule', desc: 'Date, time & capacity' },
+  { id: 3, title: 'Location', desc: 'Venue or online stream' },
+  { id: 4, title: 'Organizer', desc: 'Public contact details' },
+  { id: 5, title: 'Media', desc: 'Banner, logo & video' },
+  { id: 6, title: 'Review', desc: 'Confirm & save event' },
 ];
 
 const CATEGORY_OPTIONS = [
@@ -202,54 +202,66 @@ export default function EventWizard({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-xl border border-slate-200 p-4 overflow-x-auto">
-        <ol className="flex items-center justify-between min-w-[540px] gap-2">
+    <div className="grid lg:grid-cols-12 gap-6 items-start">
+      <Card padding="p-4" className="lg:col-span-4">
+        <p className="text-[11px] font-mono uppercase tracking-widest text-emerald-700 font-semibold px-2 mb-3">
+          Setup Progress
+        </p>
+        <ol className="space-y-1.5">
           {STEPS.map((item) => {
             const completed = step > item.id;
             const current = step === item.id;
             return (
-              <li key={item.id} className="flex items-center gap-2.5 flex-1">
+              <li key={item.id}>
                 <button
                   type="button"
                   onClick={() => {
                     if (item.id < step || isEdit) setStep(item.id);
                   }}
-                  className={`flex items-center gap-2 text-left ${
-                    item.id < step || isEdit ? 'cursor-pointer' : 'cursor-default'
-                  }`}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
+                    current
+                      ? 'bg-zinc-900 text-white'
+                      : completed
+                      ? 'bg-emerald-50/70 text-zinc-900 hover:bg-emerald-50'
+                      : 'text-zinc-500'
+                  } ${item.id < step || isEdit ? 'cursor-pointer' : 'cursor-default'}`}
                 >
                   <span
-                    className={`h-7 w-7 rounded-full flex items-center justify-center text-xs font-semibold border transition-colors ${
+                    className={`h-7 w-7 rounded-lg flex items-center justify-center text-xs font-mono font-bold shrink-0 ${
                       completed
-                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                        ? 'bg-emerald-700 text-white'
                         : current
-                        ? 'bg-indigo-600 border-indigo-600 text-white'
-                        : 'bg-slate-100 border-slate-300 text-slate-500'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-stone-100 text-zinc-500 border border-stone-200'
                     }`}
                   >
-                    {completed ? <Check className="h-3.5 w-3.5" /> : item.id}
+                    {completed ? <Check className="h-3.5 w-3.5" /> : `0${item.id}`}
                   </span>
-                  <span
-                    className={`text-xs font-medium whitespace-nowrap ${
-                      current ? 'text-slate-900 font-semibold' : 'text-slate-500'
-                    }`}
-                  >
-                    {item.title}
-                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold leading-tight">{item.title}</p>
+                    <p
+                      className={`text-[11px] truncate ${
+                        current ? 'text-zinc-300' : 'text-zinc-500'
+                      }`}
+                    >
+                      {item.desc}
+                    </p>
+                  </div>
                 </button>
-                {item.id < STEPS.length && <div className="h-px bg-slate-200 flex-1 mx-2" />}
               </li>
             );
           })}
         </ol>
-      </div>
+      </Card>
 
-      <Card>
+      <Card className="lg:col-span-8">
         <form onSubmit={handleSubmit} noValidate>
           {step === 1 && (
             <div className="space-y-4">
-              <h2 className="text-lg font-semibold text-slate-900">Step 1: Basic Information</h2>
+              <div className="border-b border-stone-100 pb-3">
+                <p className="text-[11px] font-mono text-emerald-700 font-semibold">STEP 01 / 06</p>
+                <h2 className="text-lg font-bold text-zinc-900">Basic Information</h2>
+              </div>
               <Input
                 label="Event Name"
                 name="title"
@@ -273,7 +285,7 @@ export default function EventWizard({
                   label="Custom Public URL Slug"
                   name="slug"
                   placeholder="auto-generated-from-title"
-                  helperText="Optional. Public URL will be /event/<slug>."
+                  helperText="Public URL: /event/<slug>"
                   value={form.slug}
                   onChange={(e) => updateField('slug', e.target.value)}
                   error={mergedErrors.slug}
@@ -294,7 +306,10 @@ export default function EventWizard({
 
           {step === 2 && (
             <div className="space-y-4">
-              <h2 className="text-lg font-semibold text-slate-900">Step 2: Schedule &amp; Capacity</h2>
+              <div className="border-b border-stone-100 pb-3">
+                <p className="text-[11px] font-mono text-emerald-700 font-semibold">STEP 02 / 06</p>
+                <h2 className="text-lg font-bold text-zinc-900">Schedule &amp; Capacity</h2>
+              </div>
               <div className="grid sm:grid-cols-3 gap-4">
                 <Input
                   label="Event Date"
@@ -326,7 +341,7 @@ export default function EventWizard({
               </div>
               <div className="grid sm:grid-cols-3 gap-4">
                 <Input
-                  label="Max Registration Capacity"
+                  label="Max Capacity"
                   name="max_capacity"
                   type="number"
                   min={1}
@@ -336,7 +351,7 @@ export default function EventWizard({
                   error={mergedErrors.max_capacity}
                 />
                 <Input
-                  label="Registration Opens (Optional)"
+                  label="Registration Opens"
                   name="registration_start"
                   type="datetime-local"
                   value={form.registration_start}
@@ -344,7 +359,7 @@ export default function EventWizard({
                   error={mergedErrors.registration_start}
                 />
                 <Input
-                  label="Registration Closes (Optional)"
+                  label="Registration Closes"
                   name="registration_end"
                   type="datetime-local"
                   value={form.registration_end}
@@ -357,7 +372,10 @@ export default function EventWizard({
 
           {step === 3 && (
             <div className="space-y-4">
-              <h2 className="text-lg font-semibold text-slate-900">Step 3: Location Details</h2>
+              <div className="border-b border-stone-100 pb-3">
+                <p className="text-[11px] font-mono text-emerald-700 font-semibold">STEP 03 / 06</p>
+                <h2 className="text-lg font-bold text-zinc-900">Location &amp; Mode</h2>
+              </div>
               <Select
                 label="Event Mode"
                 name="mode"
@@ -406,7 +424,10 @@ export default function EventWizard({
 
           {step === 4 && (
             <div className="space-y-4">
-              <h2 className="text-lg font-semibold text-slate-900">Step 4: Organizer Information</h2>
+              <div className="border-b border-stone-100 pb-3">
+                <p className="text-[11px] font-mono text-emerald-700 font-semibold">STEP 04 / 06</p>
+                <h2 className="text-lg font-bold text-zinc-900">Organizer Contact</h2>
+              </div>
               <Input
                 label="Organizer Contact Name"
                 name="organizer_name"
@@ -440,26 +461,29 @@ export default function EventWizard({
 
           {step === 5 && (
             <div className="space-y-5">
-              <h2 className="text-lg font-semibold text-slate-900">Step 5: Event Media</h2>
-              <div className="grid sm:grid-cols-2 gap-6">
+              <div className="border-b border-stone-100 pb-3">
+                <p className="text-[11px] font-mono text-emerald-700 font-semibold">STEP 05 / 06</p>
+                <h2 className="text-lg font-bold text-zinc-900">Event Media &amp; Video</h2>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-5">
                 <div className="space-y-2">
-                  <label className="block text-sm font-medium text-slate-700">
-                    Event Banner Image
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600">
+                    Event Banner
                   </label>
-                  <div className="border border-dashed border-slate-300 rounded-xl p-4 text-center bg-slate-50">
+                  <div className="border border-dashed border-stone-300 rounded-2xl p-4 text-center bg-stone-50">
                     {bannerPreview ? (
                       <img
                         src={bannerPreview}
                         alt="Banner preview"
-                        className="w-full h-36 object-cover rounded-lg mb-3"
+                        className="w-full h-36 object-cover rounded-xl mb-3"
                       />
                     ) : (
-                      <div className="h-36 flex flex-col items-center justify-center text-slate-400">
+                      <div className="h-36 flex flex-col items-center justify-center text-zinc-400">
                         <Upload className="h-6 w-6 mb-1" />
                         <span className="text-xs">Recommended 1600&times;600 px</span>
                       </div>
                     )}
-                    <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50">
+                    <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-semibold text-zinc-700 hover:bg-stone-50">
                       <span>{bannerPreview ? 'Replace Banner' : 'Upload Banner'}</span>
                       <input
                         type="file"
@@ -473,10 +497,10 @@ export default function EventWizard({
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-sm font-medium text-slate-700">
-                    Event Logo / Badge
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600">
+                    Event Badge / Logo
                   </label>
-                  <div className="border border-dashed border-slate-300 rounded-xl p-4 text-center bg-slate-50">
+                  <div className="border border-dashed border-stone-300 rounded-2xl p-4 text-center bg-stone-50">
                     {logoPreview ? (
                       <img
                         src={logoPreview}
@@ -484,12 +508,12 @@ export default function EventWizard({
                         className="h-36 w-36 mx-auto object-cover rounded-xl mb-3"
                       />
                     ) : (
-                      <div className="h-36 flex flex-col items-center justify-center text-slate-400">
+                      <div className="h-36 flex flex-col items-center justify-center text-zinc-400">
                         <Upload className="h-6 w-6 mb-1" />
                         <span className="text-xs">Square image (512&times;512 px)</span>
                       </div>
                     )}
-                    <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50">
+                    <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-semibold text-zinc-700 hover:bg-stone-50">
                       <span>{logoPreview ? 'Replace Logo' : 'Upload Logo'}</span>
                       <input
                         type="file"
@@ -517,62 +541,65 @@ export default function EventWizard({
 
           {step === 6 && (
             <div className="space-y-5">
-              <h2 className="text-lg font-semibold text-slate-900">Step 6: Review &amp; Save</h2>
-              <div className="grid sm:grid-cols-2 gap-4 text-sm bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <div className="border-b border-stone-100 pb-3">
+                <p className="text-[11px] font-mono text-emerald-700 font-semibold">STEP 06 / 06</p>
+                <h2 className="text-lg font-bold text-zinc-900">Review &amp; Save</h2>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-4 text-sm bg-stone-50 p-5 rounded-2xl border border-stone-200">
                 <div>
-                  <p className="text-xs text-slate-500">Event Name</p>
-                  <p className="font-semibold text-slate-900">{form.title}</p>
+                  <p className="text-xs text-zinc-500">Event Name</p>
+                  <p className="font-bold text-zinc-900">{form.title}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Category &amp; Mode</p>
-                  <p className="font-medium text-slate-800 capitalize">
+                  <p className="text-xs text-zinc-500">Category &amp; Mode</p>
+                  <p className="font-semibold text-zinc-800 capitalize">
                     {form.category} &middot; {form.mode}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Schedule</p>
-                  <p className="font-medium text-slate-800">
+                  <p className="text-xs text-zinc-500">Schedule</p>
+                  <p className="font-mono font-medium text-zinc-800">
                     {form.event_date} ({form.start_time} &ndash; {form.end_time})
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Max Capacity</p>
-                  <p className="font-medium text-slate-800">{form.max_capacity} attendees</p>
+                  <p className="text-xs text-zinc-500">Max Capacity</p>
+                  <p className="font-mono font-medium text-zinc-800">{form.max_capacity} seats</p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Location / Link</p>
-                  <p className="font-medium text-slate-800 truncate">
+                  <p className="text-xs text-zinc-500">Location / Stream</p>
+                  <p className="font-medium text-zinc-800 truncate">
                     {form.venue_name || form.meeting_link || '—'}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Organizer Contact</p>
-                  <p className="font-medium text-slate-800">
+                  <p className="text-xs text-zinc-500">Organizer Contact</p>
+                  <p className="font-medium text-zinc-800">
                     {form.organizer_name} ({form.organizer_email})
                   </p>
                 </div>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-zinc-500">
                 {isEdit
-                  ? 'Saving updates the event configuration immediately.'
-                  : 'New events are saved as drafts so you can customize the landing page, registration form, and tickets before publishing.'}
+                  ? 'Saving updates the event immediately.'
+                  : 'New events are created as drafts so you can design the landing page, form schema, and ticket tiers before publishing live.'}
               </p>
             </div>
           )}
 
-          <div className="mt-8 pt-5 border-t border-slate-200 flex items-center justify-between">
+          <div className="mt-8 pt-5 border-t border-stone-100 flex items-center justify-between">
             <Button variant="outline" onClick={handleBack} disabled={step === 1 || submitting}>
               <ChevronLeft className="h-4 w-4" />
-              Back
+              Previous
             </Button>
 
             {step < 6 ? (
-              <Button onClick={handleNext}>
-                Next Step
+              <Button variant="primary" onClick={handleNext}>
+                Continue
                 <ChevronRight className="h-4 w-4" />
               </Button>
             ) : (
-              <Button type="submit" loading={submitting}>
+              <Button type="submit" variant="accent" loading={submitting}>
                 {isEdit ? 'Save Event Changes' : 'Save Event as Draft'}
               </Button>
             )}
@@ -582,4 +609,3 @@ export default function EventWizard({
     </div>
   );
 }
-

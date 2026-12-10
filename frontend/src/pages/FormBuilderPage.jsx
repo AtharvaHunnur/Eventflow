@@ -69,8 +69,8 @@ function SortableFieldItem({
       onClick={() => onSelect(field.id)}
       className={`flex items-center gap-2 p-3 rounded-xl border cursor-pointer transition-colors ${
         isSelected
-          ? 'bg-indigo-50/70 border-indigo-300'
-          : 'bg-white border-slate-200 hover:border-slate-300'
+          ? 'bg-emerald-50/70 border-emerald-600/50'
+          : 'bg-white border-stone-200 hover:border-stone-300'
       }`}
     >
       <button
@@ -322,10 +322,10 @@ export default function FormBuilderPage() {
                     type="button"
                     disabled={alreadyAdded}
                     onClick={() => handleAddPredefined(preset)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                    className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                       alreadyAdded
-                        ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
-                        : 'bg-white text-slate-700 border-slate-300 hover:border-indigo-400 hover:text-indigo-700'
+                        ? 'bg-stone-100 text-zinc-400 border-stone-200 cursor-not-allowed'
+                        : 'bg-white text-zinc-700 border-stone-300 hover:border-emerald-600 hover:text-emerald-800'
                     }`}
                   >
                     + {preset.label}

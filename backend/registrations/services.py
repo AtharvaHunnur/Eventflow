@@ -334,8 +334,8 @@ def build_ticket_card_png_bytes(registration):
     draw = ImageDraw.Draw(card)
 
     # Header band
-    draw.rectangle([0, 0, width, 96], fill='#0F172A')
-    draw.rectangle([0, 92, width, 96], fill='#4F46E5')
+    draw.rectangle([0, 0, width, 96], fill='#18181B')
+    draw.rectangle([0, 92, width, 96], fill='#0D6E5B')
 
     font_title = ImageFont.load_default(size=26)
     font_sub = ImageFont.load_default(size=15)

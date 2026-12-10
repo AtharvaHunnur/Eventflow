@@ -103,7 +103,7 @@ export default function DynamicFormRenderer({
   serverErrors = {},
   isPreview = false,
   onSubmit,
-  primaryColor = '#4F46E5',
+  primaryColor = '#0D6E5B',
 }) {
   const [answers, setAnswers] = useState({});
   const [files, setFiles] = useState({});
@@ -142,14 +142,14 @@ export default function DynamicFormRenderer({
   };
 
   const baseInputClass = (hasError) =>
-    `block w-full rounded-lg border bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${
-      hasError ? 'border-rose-300 focus:border-rose-500' : 'border-slate-300 focus:border-indigo-500'
+    `block w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-4 focus:ring-emerald-700/10 ${
+      hasError ? 'border-rose-300 focus:border-rose-500' : 'border-stone-300 focus:border-emerald-700'
     }`;
 
   return (
     <form onSubmit={handleFormSubmit} className="space-y-4" noValidate>
       {previewSuccess && (
-        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-medium">
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold">
           Preview validation passed! All required fields and rules are satisfied.
         </div>
       )}
@@ -162,7 +162,7 @@ export default function DynamicFormRenderer({
         return (
           <div key={field.id || key} className="space-y-1.5">
             {!(field.field_type === 'checkbox' && (!field.options || field.options.length === 0)) && (
-              <label className="block text-sm font-medium text-slate-700">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600">
                 {field.label}
                 {field.is_required && <span className="text-rose-500 ml-0.5">*</span>}
               </label>
@@ -245,13 +245,13 @@ export default function DynamicFormRenderer({
             {field.field_type === 'radio' && (
               <div className="space-y-2 pt-1">
                 {(field.options || []).map((opt) => (
-                  <label key={opt} className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                  <label key={opt} className="flex items-center gap-2.5 text-sm text-zinc-700 cursor-pointer">
                     <input
                       type="radio"
                       name={`field_${key}`}
                       checked={value === opt}
                       onChange={() => setAnswer(key, opt)}
-                      className="text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                      className="text-emerald-700 focus:ring-emerald-700 border-stone-300"
                     />
                     <span>{opt}</span>
                   </label>
@@ -264,12 +264,12 @@ export default function DynamicFormRenderer({
                 {field.options.map((opt) => {
                   const checked = Array.isArray(value) && value.includes(opt);
                   return (
-                    <label key={opt} className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                    <label key={opt} className="flex items-center gap-2.5 text-sm text-zinc-700 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() => handleCheckboxToggle(key, opt)}
-                        className="rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                        className="rounded text-emerald-700 focus:ring-emerald-700 border-stone-300"
                       />
                       <span>{opt}</span>
                     </label>
@@ -279,12 +279,12 @@ export default function DynamicFormRenderer({
             )}
 
             {field.field_type === 'checkbox' && (!field.options || field.options.length === 0) && (
-              <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm text-zinc-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={Boolean(value)}
                   onChange={(e) => setAnswer(key, e.target.checked)}
-                  className="rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                  className="rounded text-emerald-700 focus:ring-emerald-700 border-stone-300"
                 />
                 <span>
                   {field.label}
@@ -302,12 +302,12 @@ export default function DynamicFormRenderer({
                   setFiles((prev) => ({ ...prev, [key]: f }));
                   if (clientErrors[key]) setClientErrors((prev) => ({ ...prev, [key]: '' }));
                 }}
-                className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-slate-300 file:bg-white file:text-xs file:font-medium hover:file:bg-slate-50"
+                className="block w-full text-xs text-zinc-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border file:border-stone-300 file:bg-white file:text-xs file:font-semibold hover:file:bg-stone-50"
               />
             )}
 
-            {field.help_text && !err && <p className="text-xs text-slate-500">{field.help_text}</p>}
-            {err && <p className="text-xs text-rose-600">{err}</p>}
+            {field.help_text && !err && <p className="text-xs text-zinc-500">{field.help_text}</p>}
+            {err && <p className="text-xs font-medium text-rose-600">{err}</p>}
           </div>
         );
       })}
@@ -315,6 +315,7 @@ export default function DynamicFormRenderer({
       <div className="pt-2">
         <Button
           type="submit"
+          size="lg"
           loading={submitting}
           className="w-full"
           style={primaryColor ? { backgroundColor: primaryColor } : undefined}
@@ -325,4 +326,3 @@ export default function DynamicFormRenderer({
     </form>
   );
 }
-

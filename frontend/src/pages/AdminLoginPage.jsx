@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
@@ -36,21 +36,31 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-6">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="h-10 w-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+    <div className="min-h-screen bg-zinc-950 flex flex-col justify-between p-6">
+      <div className="max-w-5xl w-full mx-auto">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to EventFlow
+        </Link>
+      </div>
+
+      <div className="max-w-md w-full mx-auto bg-white rounded-3xl shadow-2xl p-8 sm:p-10">
+        <div className="flex items-center gap-3 mb-7">
+          <div className="h-11 w-11 rounded-2xl bg-emerald-700 text-white flex items-center justify-center">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">Platform Admin Login</h1>
-            <p className="text-xs text-slate-500">Staff &amp; superuser authentication only</p>
+            <h1 className="text-xl font-extrabold text-zinc-900">Admin Console</h1>
+            <p className="text-xs text-zinc-500">Platform staff authentication</p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {serverError && (
-            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700">
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
               {serverError}
             </div>
           )}
@@ -71,18 +81,19 @@ export default function AdminLoginPage() {
             onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
 
-          <Button type="submit" className="w-full" loading={submitting}>
+          <Button type="submit" variant="accent" size="lg" className="w-full" loading={submitting}>
             Sign In as Administrator
           </Button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-slate-100 text-center text-xs text-slate-500">
-          <Link to="/login" className="text-indigo-600 hover:underline">
-            Organization Sign In
+        <div className="mt-6 pt-4 border-t border-stone-200 text-center text-xs text-zinc-500">
+          <Link to="/login" className="font-semibold text-zinc-800 hover:text-emerald-700">
+            Switch to Organization Sign In
           </Link>
         </div>
       </div>
+
+      <div className="text-center text-xs text-zinc-600">EventFlow Moderation &amp; Governance</div>
     </div>
   );
 }
-

@@ -4,7 +4,17 @@
 
 @layer base {
   body {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: #f7f6f2;
+    color: #18181b;
+  }
+
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
   }
 }
 
+.bg-dot-grid {
+  background-image: radial-gradient(#d6d3cd 1px, transparent 1px);
+  background-size: 20px 20px;
+}

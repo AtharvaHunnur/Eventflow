@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, PlusCircle, Search, Trash2, ArrowRight } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Plus, Search, Trash2 } from 'lucide-react';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
@@ -17,6 +17,15 @@ const STATUS_BADGE = {
   cancelled: 'danger',
   taken_down: 'danger',
 };
+
+function formatDateChip(dateStr) {
+  if (!dateStr) return { mon: '—', day: '—' };
+  const d = new Date(`${dateStr}T00:00:00`);
+  return {
+    mon: d.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
+    day: String(d.getDate()).padStart(2, '0'),
+  };
+}
 
 export default function EventListPage() {
   const toast = useToast();
@@ -69,17 +78,17 @@ export default function EventListPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Your Events</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Create, manage, and publish events for your organization.
+          <p className="text-xs font-mono uppercase tracking-widest text-emerald-700 font-semibold">
+            Event Directory
           </p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 mt-1">Your Events</h1>
         </div>
         <Link to="/events/create">
-          <Button>
-            <PlusCircle className="h-4 w-4" />
-            Create Event
+          <Button variant="primary">
+            <Plus className="h-4 w-4" />
+            New Event
           </Button>
         </Link>
       </div>
@@ -88,13 +97,13 @@ export default function EventListPage() {
         <div className="flex flex-col sm:flex-row gap-3 justify-between">
           <form onSubmit={handleSearchSubmit} className="flex gap-2 flex-1 max-w-md">
             <div className="relative flex-1">
-              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
+              <Search className="h-4 w-4 text-zinc-400 absolute left-3.5 top-3" />
               <input
                 type="text"
-                placeholder="Search events by title or category..."
+                placeholder="Search by title or category..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:border-indigo-500"
+                className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-stone-300 bg-white focus:outline-none focus:border-emerald-700"
               />
             </div>
             <Button type="submit" variant="outline">
@@ -102,86 +111,149 @@ export default function EventListPage() {
             </Button>
           </form>
 
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white text-slate-700"
-          >
-            <option value="all">All Statuses</option>
-            <option value="draft">Draft</option>
-            <option value="published">Published</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
+          <div className="inline-flex items-center bg-stone-100 p-1 rounded-xl border border-stone-200">
+            {['all', 'published', 'draft', 'cancelled'].map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setStatusFilter(s)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${
+                  statusFilter === s
+                    ? 'bg-white text-zinc-900 shadow-2xs'
+                    : 'text-zinc-600 hover:text-zinc-900'
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
         </div>
       </Card>
 
       {loading ? (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="space-y-3">
           {[1, 2, 3].map((idx) => (
-            <Card key={idx}>
-              <Skeleton className="h-32 w-full mb-4" />
-              <Skeleton className="h-5 w-2/3 mb-2" />
-              <Skeleton className="h-4 w-1/2" />
+            <Card key={idx} padding="p-5">
+              <Skeleton className="h-16 w-full" />
             </Card>
           ))}
         </div>
       ) : events.length === 0 ? (
         <EmptyState
           icon={CalendarDays}
-          title="No events found"
-          description="Get started by creating a new event with our 6-step setup wizard."
+          title="No events match this view"
+          description="Create your first event with the 6-step setup wizard."
           action={
             <Link to="/events/create">
-              <Button>Create Your First Event</Button>
+              <Button variant="accent">Create Event</Button>
             </Link>
           }
         />
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {events.map((ev) => (
-            <Card key={ev.id} padding="p-0" className="overflow-hidden flex flex-col">
-              {ev.banner ? (
-                <img src={ev.banner} alt={ev.title} className="w-full h-36 object-cover" />
-              ) : (
-                <div className="w-full h-36 bg-gradient-to-br from-slate-800 to-indigo-900 flex items-center justify-center text-white/80 text-xs font-medium">
-                  {ev.category.toUpperCase()}
-                </div>
-              )}
+        <div className="space-y-3">
+          {events.map((ev) => {
+            const chip = formatDateChip(ev.event_date);
+            const pct = Math.min(
+              100,
+              Math.round((ev.registrations_count / Math.max(1, ev.max_capacity)) * 100)
+            );
+            return (
+              <Card
+                key={ev.id}
+                padding="p-4 sm:p-5"
+                className="hover:border-stone-300 transition-colors"
+              >
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="flex items-start sm:items-center gap-4 min-w-0">
+                    {ev.banner ? (
+                      <img
+                        src={ev.banner}
+                        alt={ev.title}
+                        className="h-16 w-24 rounded-xl object-cover border border-stone-200 shrink-0 hidden sm:block"
+                      />
+                    ) : (
+                      <div className="h-14 w-14 rounded-2xl bg-stone-100 border border-stone-200 flex flex-col items-center justify-center shrink-0">
+                        <span className="text-[10px] font-bold text-emerald-700 leading-none">
+                          {chip.mon}
+                        </span>
+                        <span className="text-lg font-extrabold font-mono text-zinc-900 leading-tight">
+                          {chip.day}
+                        </span>
+                      </div>
+                    )}
 
-              <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-base font-semibold text-slate-900 line-clamp-1">
-                      {ev.title}
-                    </h3>
-                    <Badge tone={STATUS_BADGE[ev.status] || 'neutral'}>{ev.status}</Badge>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          to={`/events/${ev.id}`}
+                          className="text-base font-bold text-zinc-900 hover:text-emerald-800 truncate"
+                        >
+                          {ev.title}
+                        </Link>
+                        <Badge tone={STATUS_BADGE[ev.status] || 'neutral'} dot>
+                          {ev.status}
+                        </Badge>
+                        <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-stone-100 text-zinc-600 uppercase">
+                          {ev.category}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-500 font-mono">
+                        {ev.event_date} &middot; {ev.start_time?.slice(0, 5)} &middot; {ev.mode} &middot;{' '}
+                        <span className="text-zinc-700">/event/{ev.slug}</span>
+                      </p>
+                      <div className="flex items-center gap-2 pt-1 max-w-xs">
+                        <div className="flex-1 h-1.5 rounded-full bg-stone-200 overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-700 rounded-full"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="text-[11px] font-mono text-zinc-600">
+                          {ev.registrations_count}/{ev.max_capacity}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    {ev.event_date} &middot; {ev.start_time?.slice(0, 5)} &middot; {ev.mode}
-                  </p>
-                  <p className="text-sm text-slate-600 mt-2 line-clamp-2">{ev.description}</p>
-                </div>
 
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <Link
-                    to={`/events/${ev.id}`}
-                    className="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-700"
-                  >
-                    Manage Event
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(ev)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                    aria-label="Delete event"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Link
+                      to={`/events/${ev.id}/builder`}
+                      className="px-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-xs font-semibold text-zinc-700 hover:bg-white hover:border-stone-300"
+                    >
+                      Page Studio
+                    </Link>
+                    <Link
+                      to={`/events/${ev.id}/form-builder`}
+                      className="px-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-xs font-semibold text-zinc-700 hover:bg-white hover:border-stone-300"
+                    >
+                      Form
+                    </Link>
+                    <Link
+                      to={`/events/${ev.id}/participants`}
+                      className="px-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-xs font-semibold text-zinc-700 hover:bg-white hover:border-stone-300"
+                    >
+                      Attendees
+                    </Link>
+                    <Link
+                      to={`/events/${ev.id}`}
+                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors"
+                    >
+                      Open
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(ev)}
+                      className="p-2 rounded-xl text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                      aria-label="Delete event"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -197,4 +269,3 @@ export default function EventListPage() {
     </div>
   );
 }
-

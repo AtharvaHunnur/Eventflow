@@ -42,9 +42,9 @@ export default function TemplateModernConference({
   registrationSlot = null,
   isPreview = false,
 }) {
-  const primary = theme.primary_color || '#4F46E5';
-  const accent = theme.accent_color || '#0F172A';
-  const bg = theme.background_color || '#F8FAFC';
+  const primary = theme.primary_color || '#0D6E5B';
+  const accent = theme.accent_color || '#18181B';
+  const bg = theme.background_color || '#F7F6F2';
   const font = theme.font_family || 'Inter';
 
   const visibleSections = sections.filter((s) => s.is_visible);

@@ -49,7 +49,7 @@ export default function ProfilePage() {
     };
   }, []);
 
-  if (loading) return <PageLoader message="Loading organization profile..." />;
+  if (loading) return <PageLoader message="Loading organization settings..." />;
 
   if (loadError) {
     return (
@@ -106,101 +106,101 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Organization Profile</h1>
-          <p className="text-sm text-slate-500">
-            Manage your public organizer details and branding.
-          </p>
-        </div>
-        <Badge tone={profile?.is_active ? 'success' : 'danger'}>
-          {profile?.is_active ? 'Active Account' : 'Deactivated'}
-        </Badge>
+    <div className="max-w-5xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-extrabold text-zinc-900">Organization Settings</h1>
+        <p className="text-sm text-zinc-500 mt-1">
+          Configure your organizer identity shown across public event pages and passes.
+        </p>
       </div>
 
-      <Card>
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="flex items-center gap-5 pb-5 border-b border-slate-100">
+      <div className="grid lg:grid-cols-12 gap-6 items-start">
+        <Card className="lg:col-span-4 space-y-4">
+          <div className="flex flex-col items-center text-center space-y-3">
             {logoPreview ? (
               <img
                 src={logoPreview}
                 alt={form.name}
-                className="h-16 w-16 rounded-xl object-cover border border-slate-200"
+                className="h-24 w-24 rounded-2xl object-cover border border-stone-200"
               />
             ) : (
-              <div className="h-16 w-16 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                <Building2 className="h-7 w-7" />
+              <div className="h-24 w-24 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center">
+                <Building2 className="h-9 w-9" />
               </div>
             )}
+
             <div>
-              <label className="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50">
-                <Upload className="h-3.5 w-3.5" />
-                <span>Update Logo</span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  onChange={handleLogoChange}
-                  className="hidden"
-                />
-              </label>
-              <p className="text-xs text-slate-500 mt-1.5">PNG, JPG, WEBP or GIF up to 5 MB.</p>
-              {errors.logo && <p className="text-xs text-rose-600 mt-1">{errors.logo}</p>}
+              <h2 className="font-bold text-zinc-900 text-lg">{form.name || profile?.name}</h2>
+              <p className="text-xs font-mono text-zinc-500 mt-0.5">@{profile?.slug}</p>
             </div>
-          </div>
 
-          <div className="grid sm:grid-cols-2 gap-4">
-            <Input
-              label="Organization Name"
-              name="name"
-              required
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              error={errors.name}
-            />
-            <Input
-              label="Phone Number"
-              name="phone"
-              required
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              error={errors.phone}
-            />
-          </div>
+            <Badge tone={profile?.is_active ? 'success' : 'danger'} dot>
+              {profile?.is_active ? 'Verified Active Tenant' : 'Deactivated'}
+            </Badge>
 
-          <div className="grid sm:grid-cols-2 gap-4">
-            <Input
-              label="Account Email"
-              name="email"
-              value={profile?.email || ''}
-              disabled
-              helperText="Primary account login email cannot be changed."
-            />
-            <Input
-              label="Organization Slug"
-              name="slug"
-              value={profile?.slug || ''}
-              disabled
-            />
+            <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-stone-300 bg-white text-xs font-semibold text-zinc-700 hover:bg-stone-50">
+              <Upload className="h-3.5 w-3.5" />
+              <span>Change Brand Logo</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                onChange={handleLogoChange}
+                className="hidden"
+              />
+            </label>
+            {errors.logo && <p className="text-xs text-rose-600">{errors.logo}</p>}
           </div>
+        </Card>
 
-          <Textarea
-            label="Description"
-            name="description"
-            rows={4}
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            error={errors.description}
-          />
+        <Card className="lg:col-span-8">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Input
+                label="Organization Name"
+                name="name"
+                required
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                error={errors.name}
+              />
+              <Input
+                label="Phone Number"
+                name="phone"
+                required
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                error={errors.phone}
+              />
+            </div>
 
-          <div className="flex justify-end">
-            <Button type="submit" loading={saving}>
-              Save Profile Changes
-            </Button>
-          </div>
-        </form>
-      </Card>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Input
+                label="Account Email"
+                name="email"
+                value={profile?.email || ''}
+                disabled
+                helperText="Login email is locked to this organization."
+              />
+              <Input label="Tenant Slug" name="slug" value={profile?.slug || ''} disabled />
+            </div>
+
+            <Textarea
+              label="Organization Bio / Description"
+              name="description"
+              rows={4}
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              error={errors.description}
+            />
+
+            <div className="flex justify-end pt-2">
+              <Button type="submit" variant="primary" loading={saving}>
+                Save Changes
+              </Button>
+            </div>
+          </form>
+        </Card>
+      </div>
     </div>
   );
 }
-

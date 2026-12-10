@@ -141,9 +141,10 @@ EventManagement/
 ## D. Page-to-Page Rendering & Component Relationships
 
 - `App.jsx` wraps the router in `ToastProvider` and `AuthProvider` (`AuthContext` hydrates the session on boot via `GET /api/auth/me/`).
-- `PublicLayout` renders the top navigation bar, `<Outlet />` (`HomePage`), and footer.
-- `AuthLayout` wraps `LoginPage` and `SignupPage` with branding and form cards.
-- `ProtectedRoute` checks `isAuthenticated` and `user.role`, redirecting unauthenticated or mismatched roles before rendering `OrganizationLayout` (responsive sidebar, top navbar with profile dropdown, and `<Outlet />` for `DashboardPage` and `ProfilePage`).
+- `PublicLayout` renders a sticky alabaster top bar, `<Outlet />` (`HomePage`), and minimal footer.
+- `AuthLayout` wraps `LoginPage` and `SignupPage` on a centered architectural dot-grid canvas.
+- `ProtectedRoute` enforces `organization` vs `admin` roles before rendering `OrganizationLayout` (top horizontal pill-segmented command bar + `+ New Event` CTA + avatar menu) or `AdminLayout` (obsidian top console bar).
+- `EventWorkspaceLayout` wraps event pages in a studio command header with live status dots and a floating segmented pill dock (`Overview`, `Page Studio`, `Form Schema`, `Tickets`, `Attendees`, `Analytics`, `Settings`).
 
 ---
 
@@ -454,11 +455,16 @@ To populate a ready-to-demo organization, published event (`/event/techfest-2027
   - `PlatformAdminTests`: ordinary organization blocked (`403`) from `/api/admin/*`, admin overview counts, event takedown removing public visibility (`404`), and organization deactivation blocking org API access (`403`).
 - **Demo Seeder & Static Collection:** Verified `python manage.py seed_demo` and `python manage.py collectstatic --noinput` (`154 static files copied`).
 - **Live Local HTTP End-to-End Smoke Test:** Started Django `runserver` on `127.0.0.1:8011` and verified `GET /api/health/` (`ok`), `GET /api/public/events/techfest-2027/`, `POST /api/auth/login/` (`demo@technova.org`), and `GET /api/dashboard/` (`total_events=1`, `total_registrations=2`).
-- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `7.99s` (`dist/assets/index-B_TiJj2C.js` `898.95 kB`).
+- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `8.94s` (`dist/assets/index-BIP1kni-.js` `912.88 kB`).
 
 ---
 
 ## L. Development Changelog
+
+### v1.1.0 — UI Architecture & Design System Redesign (2026-12-10)
+- **Design System:** Replaced generic indigo/slate boilerplate with a warm alabaster (`#F7F6F2`), charcoal ink (`#18181B`), and deep emerald (`#0D6E5B`) editorial palette paired with `Plus Jakarta Sans`, `Instrument Serif`, and `JetBrains Mono`.
+- **Navigation & Spatial UX:** Replaced standard left-sidebar boilerplate with a sticky top pill-segmented command bar (`OrganizationLayout` & `AdminLayout`), floating studio pill dock (`EventWorkspaceLayout`), vertical left-rail `EventWizard`, horizontal calendar-badge `EventListPage` rows, slide-over participant detail drawer (`ParticipantsPage`), perforated boarding-pass confirmation (`RegistrationConfirmationPage`), and centered dot-grid `AuthLayout`.
+- **Verification:** Re-ran all 25 backend tests (`23.548s — OK`) and production Vite build (`8.94s`).
 
 ### v1.0.0 — Phases 8–10: Participants, Analytics, Admin Panel & Deployment Config (2026-12-10)
 - **Backend:** Added participant filtering/pagination/CSV export (`registrations/views.py`), `EventAnalyticsView` (`dashboard/views.py`), full `PlatformAdmin` moderation APIs (`dashboard/admin_views.py`), `seed_demo` management command, `render.yaml`, and `backend/build.sh`.

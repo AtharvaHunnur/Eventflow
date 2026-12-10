@@ -12,17 +12,17 @@ export default function Select({
   return (
     <div className="space-y-1.5">
       {label && (
-        <label htmlFor={selectId} className="block text-sm font-medium text-slate-700">
+        <label htmlFor={selectId} className="block text-xs font-semibold uppercase tracking-wider text-zinc-600">
           {label}
           {required && <span className="text-rose-500 ml-0.5">*</span>}
         </label>
       )}
       <select
         id={selectId}
-        className={`block w-full rounded-lg border bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-100 ${
+        className={`block w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-zinc-900 transition-colors focus:outline-none focus:ring-4 focus:ring-emerald-700/10 disabled:bg-stone-100 ${
           error
             ? 'border-rose-300 focus:border-rose-500'
-            : 'border-slate-300 focus:border-indigo-500'
+            : 'border-stone-300 focus:border-emerald-700'
         } ${className}`}
         {...props}
       >
@@ -32,9 +32,8 @@ export default function Select({
           </option>
         ))}
       </select>
-      {error && <p className="text-xs text-rose-600">{error}</p>}
-      {!error && helperText && <p className="text-xs text-slate-500">{helperText}</p>}
+      {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
+      {!error && helperText && <p className="text-xs text-zinc-500">{helperText}</p>}
     </div>
   );
 }
-

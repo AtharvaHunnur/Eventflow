@@ -97,12 +97,12 @@ export default function SignupPage() {
 
   return (
     <AuthLayout
-      title="Create Organization Account"
-      subtitle="Set up your EventFlow workspace to publish events and collect registrations."
+      title="Create organization studio"
+      subtitle="Launch branded event microsites and manage attendee registrations."
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {serverError && (
-          <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700">
+          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
             {serverError}
           </div>
         )}
@@ -164,22 +164,22 @@ export default function SignupPage() {
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700">
-            Organization Logo <span className="text-slate-400 font-normal">(Optional)</span>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600">
+            Organization Logo <span className="text-zinc-400 font-normal normal-case">(Optional)</span>
           </label>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 p-3 rounded-xl bg-stone-50 border border-stone-200">
             {logoPreview ? (
               <img
                 src={logoPreview}
                 alt="Logo preview"
-                className="h-12 w-12 rounded-lg object-cover border border-slate-200"
+                className="h-12 w-12 rounded-xl object-cover border border-stone-200"
               />
             ) : (
-              <div className="h-12 w-12 rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-slate-400">
-                <Upload className="h-5 w-5" />
+              <div className="h-12 w-12 rounded-xl bg-white border border-dashed border-stone-300 flex items-center justify-center text-zinc-400">
+                <Upload className="h-4 w-4" />
               </div>
             )}
-            <label className="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50">
+            <label className="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-stone-300 bg-white text-xs font-semibold text-zinc-700 hover:bg-stone-50">
               <span>{logoFile ? 'Change Logo' : 'Upload Image'}</span>
               <input
                 type="file"
@@ -189,7 +189,7 @@ export default function SignupPage() {
               />
             </label>
           </div>
-          {errors.logo && <p className="text-xs text-rose-600">{errors.logo}</p>}
+          {errors.logo && <p className="text-xs font-medium text-rose-600">{errors.logo}</p>}
         </div>
 
         <Textarea
@@ -202,18 +202,17 @@ export default function SignupPage() {
           error={errors.description}
         />
 
-        <Button type="submit" className="w-full" loading={submitting}>
-          Create Account
+        <Button type="submit" variant="primary" size="lg" className="w-full" loading={submitting}>
+          Create Organization Account
         </Button>
       </form>
 
-      <div className="mt-6 pt-5 border-t border-slate-200 text-center text-sm text-slate-600">
+      <div className="mt-6 pt-5 border-t border-stone-200 text-center text-sm text-zinc-600">
         Already have an account?{' '}
-        <Link to="/login" className="font-semibold text-indigo-600 hover:text-indigo-700">
+        <Link to="/login" className="font-semibold text-emerald-700 hover:text-emerald-800">
           Sign in
         </Link>
       </div>
     </AuthLayout>
   );
 }
-

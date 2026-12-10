@@ -1,17 +1,24 @@
 import { Loader2 } from 'lucide-react';
 
 const VARIANTS = {
-  primary: 'bg-indigo-600 text-white hover:bg-indigo-700 focus:ring-indigo-500 border-transparent shadow-sm',
-  secondary: 'bg-slate-900 text-white hover:bg-slate-800 focus:ring-slate-700 border-transparent shadow-sm',
-  outline: 'bg-white text-slate-700 hover:bg-slate-50 border-slate-300 focus:ring-indigo-500 shadow-sm',
-  danger: 'bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-500 border-transparent shadow-sm',
-  ghost: 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-transparent',
+  primary:
+    'bg-zinc-900 text-white hover:bg-zinc-800 focus:ring-zinc-900/20 border-transparent shadow-xs',
+  accent:
+    'bg-emerald-700 text-white hover:bg-emerald-800 focus:ring-emerald-700/20 border-transparent shadow-xs',
+  secondary:
+    'bg-stone-100 text-zinc-900 hover:bg-stone-200/80 focus:ring-stone-400/20 border-stone-200',
+  outline:
+    'bg-white text-zinc-800 hover:bg-stone-50 border-stone-300 focus:ring-emerald-700/15 shadow-[0_1px_1px_rgba(0,0,0,0.02)]',
+  danger:
+    'bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-500/20 border-transparent shadow-xs',
+  ghost:
+    'bg-transparent text-zinc-600 hover:bg-stone-100 hover:text-zinc-900 border-transparent',
 };
 
 const SIZES = {
-  sm: 'px-3 py-1.5 text-xs',
-  md: 'px-4 py-2 text-sm',
-  lg: 'px-5 py-2.5 text-base',
+  sm: 'px-3 py-1.5 text-xs rounded-lg',
+  md: 'px-4 py-2 text-sm rounded-xl',
+  lg: 'px-5 py-2.5 text-sm rounded-xl',
 };
 
 export default function Button({
@@ -28,7 +35,7 @@ export default function Button({
     <button
       type={type}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 font-medium rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed ${
+      className={`inline-flex items-center justify-center gap-2 font-semibold border transition-all duration-150 focus:outline-none focus:ring-4 disabled:opacity-50 disabled:cursor-not-allowed ${
         VARIANTS[variant] || VARIANTS.primary
       } ${SIZES[size] || SIZES.md} ${className}`}
       {...props}
@@ -38,4 +45,3 @@ export default function Button({
     </button>
   );
 }
-

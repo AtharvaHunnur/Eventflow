@@ -218,7 +218,7 @@ export default function ParticipantsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
+                  <tr className="border-b border-stone-200 text-[11px] font-mono uppercase text-zinc-500 bg-stone-50">
                     <th className="py-3 px-4 font-semibold">Reg ID</th>
                     <th className="py-3 px-4 font-semibold">Participant</th>
                     <th className="py-3 px-4 font-semibold">Email</th>
@@ -226,13 +226,13 @@ export default function ParticipantsPage() {
                     <th className="py-3 px-4 font-semibold">Ticket</th>
                     <th className="py-3 px-4 font-semibold">Date</th>
                     <th className="py-3 px-4 font-semibold">Status</th>
-                    <th className="py-3 px-4 font-semibold text-right">Details</th>
+                    <th className="py-3 px-4 font-semibold text-right">Inspect</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-stone-100">
                   {data.results.map((reg) => (
-                    <tr key={reg.id} className="hover:bg-slate-50/80">
-                      <td className="py-3 px-4 font-mono text-xs font-semibold text-indigo-700">
+                    <tr key={reg.id} className="hover:bg-stone-50/70">
+                      <td className="py-3 px-4 font-mono text-xs font-bold text-emerald-800">
                         {reg.registration_id}
                       </td>
                       <td className="py-3 px-4 font-medium text-slate-900">
@@ -297,17 +297,17 @@ export default function ParticipantsPage() {
       </Card>
 
       {selectedParticipant && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <Card className="max-w-lg w-full max-h-[85vh] overflow-y-auto space-y-4">
-            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 bg-zinc-950/40 backdrop-blur-xs flex justify-end">
+          <div className="bg-white w-full max-w-md h-full shadow-2xl border-l border-stone-200 p-6 overflow-y-auto space-y-6">
+            <div className="flex items-start justify-between border-b border-stone-100 pb-4">
               <div>
-                <p className="text-xs font-mono font-semibold text-indigo-600">
+                <p className="text-xs font-mono font-bold text-emerald-800">
                   {selectedParticipant.registration_id}
                 </p>
-                <h3 className="text-lg font-bold text-slate-900">
+                <h3 className="text-lg font-extrabold text-zinc-900 mt-0.5">
                   {selectedParticipant.participant_name}
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-zinc-500">
                   {selectedParticipant.participant_email} &middot;{' '}
                   {selectedParticipant.ticket_category_name}
                 </p>
@@ -315,23 +315,23 @@ export default function ParticipantsPage() {
               <button
                 type="button"
                 onClick={() => setSelectedParticipant(null)}
-                className="text-slate-400 hover:text-slate-600"
+                className="p-1.5 rounded-xl bg-stone-100 text-zinc-500 hover:text-zinc-900"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="space-y-3">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Submitted Registration Answers
+              <h4 className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500">
+                Dynamic Registration Responses
               </h4>
-              <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50">
+              <div className="divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-stone-50/60">
                 {Object.entries(selectedParticipant.answers || {}).map(([key, val]) => (
-                  <div key={key} className="px-4 py-2.5 flex justify-between gap-4 text-sm">
-                    <span className="font-medium text-slate-600 capitalize">
+                  <div key={key} className="px-4 py-3 flex justify-between gap-4 text-sm">
+                    <span className="font-semibold text-zinc-600 capitalize">
                       {key.replace(/_/g, ' ')}
                     </span>
-                    <span className="text-slate-900 text-right break-all">
+                    <span className="text-zinc-900 text-right break-all">
                       {Array.isArray(val)
                         ? val.join(', ')
                         : typeof val === 'boolean'
@@ -347,8 +347,8 @@ export default function ParticipantsPage() {
 
             {selectedParticipant.files?.length > 0 && (
               <div className="space-y-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Uploaded Files
+                <h4 className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500">
+                  Uploaded Attachments
                 </h4>
                 {selectedParticipant.files.map((f) => (
                   <a
@@ -356,7 +356,7 @@ export default function ParticipantsPage() {
                     href={f.file}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 text-xs font-medium text-indigo-600 hover:bg-slate-50"
+                    className="flex items-center gap-2 p-3 rounded-xl border border-stone-200 text-xs font-semibold text-emerald-800 hover:bg-stone-50"
                   >
                     <FileText className="h-4 w-4" />
                     {f.original_filename}
@@ -364,7 +364,7 @@ export default function ParticipantsPage() {
                 ))}
               </div>
             )}
-          </Card>
+          </div>
         </div>
       )}
     </EventWorkspaceLayout>

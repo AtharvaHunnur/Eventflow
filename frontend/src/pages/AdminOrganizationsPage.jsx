@@ -93,7 +93,7 @@ export default function AdminOrganizationsPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
+              <tr className="border-b border-stone-200 text-[11px] font-mono uppercase text-zinc-500 bg-stone-50">
                 <th className="py-3 px-4">Organization</th>
                 <th className="py-3 px-4">Email</th>
                 <th className="py-3 px-4">Events</th>
@@ -102,7 +102,7 @@ export default function AdminOrganizationsPage() {
                 <th className="py-3 px-4 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-stone-100">
               {orgs.map((org) => (
                 <tr key={org.id} className="hover:bg-slate-50">
                   <td className="py-3 px-4 font-semibold text-slate-900">{org.name}</td>

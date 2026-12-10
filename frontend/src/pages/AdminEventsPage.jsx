@@ -133,7 +133,7 @@ export default function AdminEventsPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
+              <tr className="border-b border-stone-200 text-[11px] font-mono uppercase text-zinc-500 bg-stone-50">
                 <th className="py-3 px-4">Event</th>
                 <th className="py-3 px-4">Organization</th>
                 <th className="py-3 px-4">Date</th>
@@ -143,7 +143,7 @@ export default function AdminEventsPage() {
                 <th className="py-3 px-4 text-right">Moderation</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-stone-100">
               {events.map((ev) => (
                 <tr key={ev.id} className="hover:bg-slate-50">
                   <td className="py-3 px-4 font-semibold text-slate-900">{ev.title}</td>

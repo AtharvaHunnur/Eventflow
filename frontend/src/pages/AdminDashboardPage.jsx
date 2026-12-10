@@ -70,7 +70,7 @@ export default function AdminDashboardPage() {
           </div>
           <Link
             to="/admin/organizations"
-            className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700"
+            className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800"
           >
             View Orgs
           </Link>
@@ -78,14 +78,14 @@ export default function AdminDashboardPage() {
 
         <Card className="flex items-center justify-between">
           <div>
-            <h2 className="font-semibold text-slate-900">Moderate Events</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h2 className="font-semibold text-zinc-900">Moderate Events</h2>
+            <p className="text-xs text-zinc-500 mt-0.5">
               Inspect published events, review visitor reports, or take down violations.
             </p>
           </div>
           <Link
             to="/admin/events"
-            className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800"
+            className="px-4 py-2 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800"
           >
             View Events
           </Link>
