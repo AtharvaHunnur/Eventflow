@@ -531,3 +531,5 @@ To populate a ready-to-demo organization, published event (`/event/techfest-2027
 3. **Opaque QR Verification Token:** QR codes encode a non-PII verification URL (`/verify/<verification_token>`) so scanning never leaks personal participant details.
 4. **JWT Transport:** Access/refresh tokens are issued via DRF SimpleJWT; refresh rotation and blacklisting on logout are enabled to mitigate replay risk.
 
+#   E v e n t f l o w  
+ 
