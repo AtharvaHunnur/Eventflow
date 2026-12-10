@@ -39,7 +39,7 @@ class OrganizationSignupView(APIView):
 
 
 class OrganizationLoginView(APIView):
-    """POST /api/auth/login/ — Authenticate an organization user."""
+    """POST /api/auth/login/ — Unified login returning role & optional organization."""
 
     permission_classes = [AllowAny]
 
@@ -51,7 +51,11 @@ class OrganizationLoginView(APIView):
         return Response(
             {
                 'user': UserSerializer(user).data,
-                'organization': OrganizationSerializer(organization, context={'request': request}).data,
+                'organization': (
+                    OrganizationSerializer(organization, context={'request': request}).data
+                    if organization
+                    else None
+                ),
                 'tokens': build_token_pair(user),
             },
             status=status.HTTP_200_OK,

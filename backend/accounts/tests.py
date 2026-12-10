@@ -139,12 +139,21 @@ class AuthenticationTests(APITestCase):
         )
         self.assertEqual(org_as_admin.status_code, 400)
 
-        # Superuser/Admin can log in through admin-login
+        # Superuser/Admin can log in through both unified /login/ and /admin-login/
         User.objects.create_superuser(
             email='admin@eventflow.org',
             password='AdminPassword#2027',
             full_name='Platform Admin',
         )
+        unified_res = self.client.post(
+            '/api/auth/login/',
+            {'email': 'admin@eventflow.org', 'password': 'AdminPassword#2027'},
+            format='json',
+        )
+        self.assertEqual(unified_res.status_code, 200)
+        self.assertEqual(unified_res.json()['user']['role'], 'admin')
+        self.assertIsNone(unified_res.json()['organization'])
+
         admin_res = self.client.post(
             '/api/auth/admin-login/',
             {'email': 'admin@eventflow.org', 'password': 'AdminPassword#2027'},

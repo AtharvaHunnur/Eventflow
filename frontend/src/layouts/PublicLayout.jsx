@@ -59,8 +59,8 @@ export default function PublicLayout() {
             <Link to="/event/techfest-2027" className="hover:text-emerald-700 font-medium">
               Live Demo Event
             </Link>
-            <Link to="/admin/login" className="hover:text-emerald-700 font-medium">
-              Admin Console
+            <Link to="/login" className="hover:text-emerald-700 font-medium">
+              Sign In
             </Link>
           </div>
         </div>

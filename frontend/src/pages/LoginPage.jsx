@@ -37,10 +37,15 @@ export default function LoginPage() {
 
     setSubmitting(true);
     try {
-      await login({ email: form.email.trim(), password: form.password });
+      const data = await login({ email: form.email.trim(), password: form.password });
       toast.success('Welcome back!');
-      const destination = location.state?.from?.pathname || '/dashboard';
-      navigate(destination, { replace: true });
+      if (data?.user?.role === 'admin') {
+        const dest = location.state?.from?.pathname;
+        navigate(dest && dest.startsWith('/admin') ? dest : '/admin', { replace: true });
+      } else {
+        const dest = location.state?.from?.pathname;
+        navigate(dest && !dest.startsWith('/admin') ? dest : '/dashboard', { replace: true });
+      }
     } catch (err) {
       const parsed = parseApiError(err, 'Unable to sign in. Please check your credentials.');
       setServerError(parsed.message);
@@ -52,8 +57,8 @@ export default function LoginPage() {
 
   return (
     <AuthLayout
-      title="Sign in to your workspace"
-      subtitle="Manage your events, customize landing pages, and track attendee registrations."
+      title="Sign in to EventFlow"
+      subtitle="Enter your organization or platform administrator credentials."
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {serverError && (
@@ -63,7 +68,7 @@ export default function LoginPage() {
         )}
 
         <Input
-          label="Organization Email"
+          label="Email Address"
           name="email"
           type="email"
           required
@@ -94,12 +99,6 @@ export default function LoginPage() {
           New organization?{' '}
           <Link to="/signup" className="font-semibold text-emerald-700 hover:text-emerald-800">
             Create an account
-          </Link>
-        </p>
-        <p className="text-xs text-zinc-500">
-          Platform Administrator?{' '}
-          <Link to="/admin/login" className="font-semibold text-zinc-800 hover:text-emerald-700">
-            Open Admin Console
           </Link>
         </p>
       </div>

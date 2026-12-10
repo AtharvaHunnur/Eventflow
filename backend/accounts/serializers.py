@@ -92,7 +92,7 @@ class OrganizationSignupSerializer(serializers.Serializer):
 
 
 class LoginSerializer(serializers.Serializer):
-    """Authenticate an organization user and verify account status."""
+    """Authenticate an organization user or platform administrator and verify status."""
 
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True)
@@ -105,10 +105,14 @@ class LoginSerializer(serializers.Serializer):
             raise serializers.ValidationError({'detail': 'Invalid email or password.'})
         if not user.is_active:
             raise serializers.ValidationError({'detail': 'This user account has been deactivated.'})
-        if user.role != User.Role.ORGANIZATION:
-            raise serializers.ValidationError(
-                {'detail': 'Please use the administrator portal to sign in as an admin.'}
-            )
+
+        if user.role == User.Role.ADMIN:
+            if not user.is_staff:
+                raise serializers.ValidationError({'detail': 'Administrator privileges required.'})
+            attrs['user'] = user
+            attrs['organization'] = None
+            return attrs
+
         org = getattr(user, 'organization', None)
         if org is None:
             raise serializers.ValidationError({'detail': 'Organization profile is missing for this account.'})

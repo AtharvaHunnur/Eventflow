@@ -19,7 +19,7 @@ export default function AdminLayout() {
   const handleLogout = async () => {
     await logout();
     toast.info('Admin signed out.');
-    navigate('/admin/login');
+    navigate('/login');
   };
 
   const pillClass = ({ isActive }) =>

@@ -114,7 +114,7 @@ EventManagement/
 | Route URL | Page / Component | User Role | Auth | Entry / Navigation Flow | Status |
 |---|---|---|---|---|---|
 | `/` | `HomePage` | Public | None | Root entry inside `PublicLayout`; links to `/signup`, `/login`, or `/dashboard` | Implemented (Phase 2) |
-| `/login` | `LoginPage` | Public | None | Navbar/CTA → Login → `/dashboard` (redirects if already signed in) | Implemented (Phase 2) |
+| `/login` | `LoginPage` | Public | None | Unified login for Organization (`/dashboard`) & Platform Admin (`/admin`) | Implemented |
 | `/signup` | `SignupPage` | Public | None | Login/CTA → Multipart Signup (with optional logo) → `/dashboard` | Implemented (Phase 2) |
 | `/dashboard` | `DashboardPage` | Organization | JWT (`organization`) | Login/Signup → Real-time ORM metrics, upcoming/past events, recent registrations | Implemented (Phase 3) |
 | `/profile` | `ProfilePage` | Organization | JWT (`organization`) | Sidebar / TopNavbar profile dropdown → Edit Org Profile | Implemented (Phase 2) |
@@ -130,7 +130,7 @@ EventManagement/
 | `/event/:slug` | `PublicEventPage` | Public | None | Public Share URL → Dynamic Template, Seat Availability, Ticket Picker & Registration Submission | Implemented (Phase 7) |
 | `/event/:slug/confirmation/:verificationToken` | `RegistrationConfirmationPage` | Public | None | Registration Submit → Confirmation, QR Code & Downloadable PNG Ticket | Implemented (Phase 7) |
 | `/verify/:verificationToken` | `VerifyRegistrationPage` | Public | None | QR Scan URL → Safe Ticket Verification Status (no PII exposed) | Implemented (Phase 7) |
-| `/admin/login` | `AdminLoginPage` | Public | None | Direct URL / Footer / Login link → Admin Login → `/admin` | Implemented (Phase 9) |
+| `/admin/login` | Redirect (`Navigate`) | Public | None | Redirects seamlessly to unified `/login` | Implemented |
 | `/admin` | `AdminDashboardPage` | Admin | JWT (`admin`) | Admin Login → Platform Overview Metrics | Implemented (Phase 9) |
 | `/admin/organizations` | `AdminOrganizationsPage` | Admin | JWT (`admin`) | Admin Sidebar → Search & Activate/Deactivate Organizations | Implemented (Phase 9) |
 | `/admin/events` | `AdminEventsPage` | Admin | JWT (`admin`) | Admin Sidebar → Moderate/Takedown Events & View Reports | Implemented (Phase 9) |
@@ -156,8 +156,8 @@ EventManagement/
 |---|---|---|---|---|
 | `GET` | `/api/health/` | AllowAny | Returns `{ status, service, database }` | Diagnostic |
 | `POST` | `/api/auth/signup/` | AllowAny | Creates `User` + `Organization` atomically; returns user, org & JWT pair | `SignupPage` |
-| `POST` | `/api/auth/login/` | AllowAny | Authenticates active organization user & returns JWT pair | `LoginPage` |
-| `POST` | `/api/auth/admin-login/` | AllowAny | Authenticates active platform admin (`role=admin`, `is_staff=True`) | `AdminLoginPage` *(Phase 9)* |
+| `POST` | `/api/auth/login/` | AllowAny | Unified authentication for both `organization` and `admin` roles returning role-scoped JWT pair | `LoginPage` |
+| `POST` | `/api/auth/admin-login/` | AllowAny | Dedicated admin-only login endpoint (`role=admin`, `is_staff=True`) | API / Legacy |
 | `POST` | `/api/auth/refresh/` | AllowAny (Refresh token) | Rotates refresh token & issues new access token | `api.js` interceptor |
 | `POST` | `/api/auth/logout/` | IsAuthenticated | Blacklists submitted refresh token | `OrganizationLayout` |
 | `GET` | `/api/auth/me/` | IsAuthenticated | Returns current user & active organization profile | `AuthContext` |

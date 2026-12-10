@@ -11,8 +11,7 @@ export default function ProtectedRoute({ allowedRoles = ['organization'] }) {
   }
 
   if (!isAuthenticated) {
-    const loginPath = allowedRoles.includes('admin') ? '/admin/login' : '/login';
-    return <Navigate to={loginPath} state={{ from: location }} replace />;
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {

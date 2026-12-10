@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import ProtectedRoute from './routes/ProtectedRoute';
@@ -22,7 +22,6 @@ import EventAnalyticsPage from './pages/EventAnalyticsPage';
 import PublicEventPage from './pages/PublicEventPage';
 import RegistrationConfirmationPage from './pages/RegistrationConfirmationPage';
 import VerifyRegistrationPage from './pages/VerifyRegistrationPage';
-import AdminLoginPage from './pages/AdminLoginPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminOrganizationsPage from './pages/AdminOrganizationsPage';
 import AdminEventsPage from './pages/AdminEventsPage';
@@ -46,7 +45,7 @@ export default function App() {
             <Route path="/verify/:verificationToken" element={<VerifyRegistrationPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
-            <Route path="/admin/login" element={<AdminLoginPage />} />
+            <Route path="/admin/login" element={<Navigate to="/login" replace />} />
 
             <Route element={<ProtectedRoute allowedRoles={['organization']} />}>
               <Route element={<OrganizationLayout />}>
