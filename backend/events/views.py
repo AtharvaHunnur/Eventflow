@@ -1,4 +1,8 @@
 """Organization-isolated event CRUD, status control, and gallery views."""
+import os
+import uuid
+from django.core.files.storage import default_storage
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -7,8 +11,15 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsOrganizationOwner, IsOrganizationUser
-from .models import Event, EventImage
-from .serializers import EventImageSerializer, EventSerializer
+from config.validators import validate_image_file
+from .models import Event, EventImage, PageSection
+from .serializers import (
+    EventImageSerializer,
+    EventPageSerializer,
+    EventSerializer,
+    PageSectionSerializer,
+)
+from .services import default_section_content, ensure_default_event_page
 
 
 def get_owned_event(view, request, pk):
@@ -43,6 +54,7 @@ class EventListCreateView(APIView):
         serializer = EventSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         event = serializer.save(organization=request.user.organization)
+        ensure_default_event_page(event)
         return Response(
             EventSerializer(event, context={'request': request}).data,
             status=status.HTTP_201_CREATED,
@@ -162,4 +174,173 @@ class EventGalleryDetailView(APIView):
         image = get_object_or_404(EventImage, pk=image_id, event=event)
         image.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class EventPageView(APIView):
+    """GET / PUT /api/events/{id}/page/ for landing page template, theme & sections."""
+
+    permission_classes = [IsOrganizationUser, IsOrganizationOwner]
+
+    def get(self, request, pk):
+        event = get_owned_event(self, request, pk)
+        page = ensure_default_event_page(event)
+        sections = event.sections.all()
+        return Response({
+            'event': EventSerializer(event, context={'request': request}).data,
+            'page': EventPageSerializer(page).data,
+            'sections': PageSectionSerializer(sections, many=True).data,
+        })
+
+    @transaction.atomic
+    def put(self, request, pk):
+        event = get_owned_event(self, request, pk)
+        page = ensure_default_event_page(event)
+
+        page_payload = {
+            'template_key': request.data.get('template_key', page.template_key),
+            'theme_config': request.data.get('theme_config', page.theme_config),
+        }
+        page_serializer = EventPageSerializer(page, data=page_payload, partial=True)
+        page_serializer.is_valid(raise_exception=True)
+        page_serializer.save()
+
+        # Optional bulk section save when builder submits updated sections list
+        sections_data = request.data.get('sections')
+        if isinstance(sections_data, list):
+            existing_map = {sec.id: sec for sec in event.sections.all()}
+            for idx, item in enumerate(sections_data):
+                sec_id = item.get('id')
+                if sec_id and sec_id in existing_map:
+                    sec = existing_map[sec_id]
+                    sec_serializer = PageSectionSerializer(
+                        sec,
+                        data={
+                            'title': item.get('title', sec.title),
+                            'content': item.get('content', sec.content),
+                            'is_visible': item.get('is_visible', sec.is_visible),
+                            'display_order': idx,
+                        },
+                        partial=True,
+                    )
+                    sec_serializer.is_valid(raise_exception=True)
+                    sec_serializer.save()
+
+        sections = event.sections.all()
+        return Response({
+            'event': EventSerializer(event, context={'request': request}).data,
+            'page': EventPageSerializer(page).data,
+            'sections': PageSectionSerializer(sections, many=True).data,
+        })
+
+
+class PageSectionListCreateView(APIView):
+    """GET / POST /api/events/{id}/sections/."""
+
+    permission_classes = [IsOrganizationUser, IsOrganizationOwner]
+
+    def get(self, request, pk):
+        event = get_owned_event(self, request, pk)
+        ensure_default_event_page(event)
+        return Response(PageSectionSerializer(event.sections.all(), many=True).data)
+
+    def post(self, request, pk):
+        event = get_owned_event(self, request, pk)
+        ensure_default_event_page(event)
+
+        section_type = request.data.get('section_type')
+        data = dict(request.data)
+        if 'content' not in data or not data['content']:
+            data['content'] = default_section_content(event, section_type)
+        if 'title' not in data or not str(data['title']).strip():
+            label_map = dict(PageSection.SectionType.choices)
+            data['title'] = label_map.get(section_type, 'New Section')
+        data['display_order'] = event.sections.count()
+
+        serializer = PageSectionSerializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        section = serializer.save(event=event)
+        return Response(PageSectionSerializer(section).data, status=status.HTTP_201_CREATED)
+
+
+class PageSectionDetailView(APIView):
+    """PATCH / DELETE /api/events/{id}/sections/{section_id}/."""
+
+    permission_classes = [IsOrganizationUser, IsOrganizationOwner]
+
+    def patch(self, request, pk, section_id):
+        event = get_owned_event(self, request, pk)
+        section = get_object_or_404(PageSection, pk=section_id, event=event)
+        serializer = PageSectionSerializer(section, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    def delete(self, request, pk, section_id):
+        event = get_owned_event(self, request, pk)
+        section = get_object_or_404(PageSection, pk=section_id, event=event)
+        section.delete()
+        # Normalize remaining display_order values
+        for idx, sec in enumerate(event.sections.all()):
+            if sec.display_order != idx:
+                sec.display_order = idx
+                sec.save(update_fields=['display_order'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PageSectionReorderView(APIView):
+    """POST /api/events/{id}/sections/reorder/ accepting { ordered_ids: [...] }."""
+
+    permission_classes = [IsOrganizationUser, IsOrganizationOwner]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        event = get_owned_event(self, request, pk)
+        ordered_ids = request.data.get('ordered_ids', [])
+        if not isinstance(ordered_ids, list):
+            return Response(
+                {'detail': 'ordered_ids must be a list of section IDs.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        sections_by_id = {sec.id: sec for sec in event.sections.all()}
+        if set(ordered_ids) != set(sections_by_id.keys()):
+            return Response(
+                {'detail': 'ordered_ids must include every section belonging to this event.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        for idx, sec_id in enumerate(ordered_ids):
+            sec = sections_by_id[sec_id]
+            if sec.display_order != idx:
+                sec.display_order = idx
+                sec.save(update_fields=['display_order'])
+
+        return Response(PageSectionSerializer(event.sections.all(), many=True).data)
+
+
+class BuilderImageUploadView(APIView):
+    """POST /api/events/{id}/builder-upload/ for hero/speaker/sponsor images."""
+
+    permission_classes = [IsOrganizationUser, IsOrganizationOwner]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, pk):
+        event = get_owned_event(self, request, pk)
+        image_file = request.FILES.get('image')
+        if not image_file:
+            return Response({'image': 'An image file is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            validate_image_file(image_file)
+        except Exception as exc:
+            msg = getattr(exc, 'message', str(exc))
+            return Response({'image': msg}, status=status.HTTP_400_BAD_REQUEST)
+
+        ext = os.path.splitext(image_file.name)[1].lower() or '.png'
+        storage_path = f'events/builder/{event.id}/{uuid.uuid4().hex}{ext}'
+        saved_name = default_storage.save(storage_path, image_file)
+        file_url = default_storage.url(saved_name)
+        if file_url.startswith('/'):
+            file_url = request.build_absolute_uri(file_url)
+        return Response({'url': file_url}, status=status.HTTP_201_CREATED)
 

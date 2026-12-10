@@ -5,7 +5,52 @@ from django.utils.text import slugify
 from rest_framework import serializers
 
 from config.validators import validate_image_file
-from .models import Event, EventImage
+from .models import Event, EventImage, EventPage, PageSection
+
+
+class EventPageSerializer(serializers.ModelSerializer):
+    """Serializer for landing page template and theme customization."""
+
+    class Meta:
+        model = EventPage
+        fields = ['id', 'template_key', 'theme_config', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate_theme_config(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError('Theme configuration must be a JSON object.')
+        allowed_fonts = {'Inter', 'Space Grotesk', 'Playfair Display'}
+        font = value.get('font_family', 'Inter')
+        if font not in allowed_fonts:
+            raise serializers.ValidationError('Unsupported font family selected.')
+        hex_pattern = re.compile(r'^#[0-9A-Fa-f]{6}$')
+        for color_key in ('primary_color', 'accent_color', 'background_color'):
+            if color_key in value and value[color_key] and not hex_pattern.match(str(value[color_key])):
+                raise serializers.ValidationError(f'{color_key} must be a valid 6-digit hex color.')
+        return value
+
+
+class PageSectionSerializer(serializers.ModelSerializer):
+    """Serializer for ordered landing page sections."""
+
+    class Meta:
+        model = PageSection
+        fields = [
+            'id',
+            'section_type',
+            'title',
+            'content',
+            'display_order',
+            'is_visible',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate_content(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError('Section content must be a JSON object.')
+        return value
 
 
 class EventImageSerializer(serializers.ModelSerializer):

@@ -142,3 +142,143 @@ class EventIsolationAndCrudTests(APITestCase):
         pub_res = self.client.post(f'/api/events/{event_id}/publish/')
         self.assertEqual(pub_res.status_code, 403)
 
+
+class LandingPageBuilderTests(APITestCase):
+    def setUp(self):
+        self.temp_media = tempfile.mkdtemp()
+        self.addCleanup(lambda: shutil.rmtree(self.temp_media, ignore_errors=True))
+
+        res_a = self.client.post(
+            '/api/auth/signup/',
+            {
+                'organization_name': 'Builder Org A',
+                'email': 'buildera@events.org',
+                'phone': '+91 9000033333',
+                'password': 'BuilderPassword#2027',
+            },
+            format='json',
+        )
+        self.token_a = res_a.json()['tokens']['access']
+
+        res_b = self.client.post(
+            '/api/auth/signup/',
+            {
+                'organization_name': 'Builder Org B',
+                'email': 'builderb@events.org',
+                'phone': '+91 9000044444',
+                'password': 'BuilderPassword#2027',
+            },
+            format='json',
+        )
+        self.token_b = res_b.json()['tokens']['access']
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+        ev_res = self.client.post(
+            '/api/events/',
+            {
+                'title': 'Design Conference 2027',
+                'description': 'UI/UX and full-stack product summit.',
+                'category': 'conference',
+                'event_date': (timezone.localdate() + timedelta(days=20)).isoformat(),
+                'start_time': '09:00:00',
+                'end_time': '17:00:00',
+                'mode': 'offline',
+                'venue_name': 'Design Center',
+                'organizer_name': 'Aria',
+                'organizer_email': 'aria@events.org',
+                'organizer_phone': '+91 9000033333',
+            },
+            format='json',
+        )
+        self.event_id = ev_res.json()['id']
+
+    def test_builder_lifecycle_templates_sections_reorder_and_upload(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+
+        # Initial GET returns initialized page and starter sections
+        page_res = self.client.get(f'/api/events/{self.event_id}/page/')
+        self.assertEqual(page_res.status_code, 200)
+        data = page_res.json()
+        self.assertEqual(data['page']['template_key'], 'modern_conference')
+        initial_count = len(data['sections'])
+        self.assertGreaterEqual(initial_count, 5)
+
+        # Add sponsor section
+        add_res = self.client.post(
+            f'/api/events/{self.event_id}/sections/',
+            {
+                'section_type': 'sponsors',
+                'title': 'Our Sponsors',
+                'content': {'items': [{'sponsor_name': 'Acme Corp', 'logo': '', 'website_url': 'https://acme.example.com'}]},
+            },
+            format='json',
+        )
+        self.assertEqual(add_res.status_code, 201)
+        new_section_id = add_res.json()['id']
+
+        # Edit & toggle visibility
+        patch_res = self.client.patch(
+            f'/api/events/{self.event_id}/sections/{new_section_id}/',
+            {'title': 'Platinum Partners', 'is_visible': False},
+            format='json',
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        self.assertEqual(patch_res.json()['title'], 'Platinum Partners')
+        self.assertFalse(patch_res.json()['is_visible'])
+
+        # Reorder sections (move new section to top)
+        sections = self.client.get(f'/api/events/{self.event_id}/sections/').json()
+        ids = [s['id'] for s in sections]
+        reordered = [ids[-1]] + ids[:-1]
+        reorder_res = self.client.post(
+            f'/api/events/{self.event_id}/sections/reorder/',
+            {'ordered_ids': reordered},
+            format='json',
+        )
+        self.assertEqual(reorder_res.status_code, 200)
+        self.assertEqual(reorder_res.json()[0]['id'], new_section_id)
+
+        # Switch template & theme via PUT /page/
+        put_res = self.client.put(
+            f'/api/events/{self.event_id}/page/',
+            {
+                'template_key': 'minimal_professional',
+                'theme_config': {
+                    'primary_color': '#0F766E',
+                    'accent_color': '#1E293B',
+                    'background_color': '#FFFFFF',
+                    'font_family': 'Space Grotesk',
+                },
+            },
+            format='json',
+        )
+        self.assertEqual(put_res.status_code, 200)
+        self.assertEqual(put_res.json()['page']['template_key'], 'minimal_professional')
+        self.assertEqual(put_res.json()['page']['theme_config']['font_family'], 'Space Grotesk')
+
+        # Upload builder image
+        with override_settings(MEDIA_ROOT=self.temp_media):
+            up_res = self.client.post(
+                f'/api/events/{self.event_id}/builder-upload/',
+                {'image': make_test_image('speaker.png')},
+                format='multipart',
+            )
+            self.assertEqual(up_res.status_code, 201)
+            self.assertIn('url', up_res.json())
+
+        # Delete section
+        del_res = self.client.delete(f'/api/events/{self.event_id}/sections/{new_section_id}/')
+        self.assertEqual(del_res.status_code, 204)
+
+    def test_builder_cross_organization_isolation(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_b}')
+        self.assertEqual(self.client.get(f'/api/events/{self.event_id}/page/').status_code, 403)
+        self.assertEqual(
+            self.client.put(
+                f'/api/events/{self.event_id}/page/',
+                {'template_key': 'minimal_professional'},
+                format='json',
+            ).status_code,
+            403,
+        )
+

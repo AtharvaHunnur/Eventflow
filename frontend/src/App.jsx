@@ -13,6 +13,7 @@ import EventListPage from './pages/EventListPage';
 import CreateEventPage from './pages/CreateEventPage';
 import EditEventPage from './pages/EditEventPage';
 import EventDetailPage from './pages/EventDetailPage';
+import LandingPageBuilderPage from './pages/LandingPageBuilderPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 export default function App() {
@@ -35,6 +36,7 @@ export default function App() {
                 <Route path="/events" element={<EventListPage />} />
                 <Route path="/events/create" element={<CreateEventPage />} />
                 <Route path="/events/:id" element={<EventDetailPage />} />
+                <Route path="/events/:id/builder" element={<LandingPageBuilderPage />} />
                 <Route path="/events/:id/edit" element={<EditEventPage />} />
               </Route>
             </Route>

@@ -58,12 +58,13 @@ EventManagement/
 │   │   ├── serializers.py / views.py / urls.py / admin.py / tests.py
 │   │   └── migrations/0001_initial.py
 │   ├── events/
-│   │   ├── models.py             # Event & EventImage models with composite indexes and unique slug generation
-│   │   ├── serializers.py        # EventSerializer & EventImageSerializer with date/time/mode/media validation
-│   │   ├── views.py              # EventListCreateView, EventDetailView, EventStatusActionView, EventGalleryView
-│   │   ├── urls.py               # /api/events/* routes
+│   │   ├── models.py             # Event, EventImage, EventPage, PageSection models
+│   │   ├── services.py           # Default EventPage & PageSection initializer (ensure_default_event_page)
+│   │   ├── serializers.py        # Event, EventImage, EventPage (theme validation) & PageSection serializers
+│   │   ├── views.py              # Event CRUD, gallery, status actions, builder page/section/reorder/upload views
+│   │   ├── urls.py               # /api/events/* routes including /page/, /sections/, /builder-upload/
 │   │   ├── admin.py / tests.py
-│   │   └── migrations/0001_initial.py
+│   │   └── migrations/0001_initial.py, 0002_eventpage_pagesection.py
 │   ├── registrations/            # [Phase 5–8] Dynamic fields, tickets, atomic registrations, QR, CSV
 │   └── dashboard/
 │       ├── views.py              # OrganizationDashboardView (real ORM stats, upcoming/past events, recent registrations)
@@ -78,15 +79,17 @@ EventManagement/
         ├── App.jsx               # BrowserRouter with Public, Auth, Protected Organization & Event routes, 404
         ├── index.css
         ├── utils/                # tokenStorage.js, errorUtils.js
-        ├── services/             # api.js, authService.js, eventService.js, dashboardService.js
+        ├── services/             # api.js, authService.js, eventService.js, builderService.js, dashboardService.js
         ├── context/              # AuthContext.jsx, ToastContext.jsx
         ├── routes/               # ProtectedRoute.jsx
         ├── layouts/              # AuthLayout.jsx, OrganizationLayout.jsx, EventWorkspaceLayout.jsx, PublicLayout.jsx
         ├── components/
         │   ├── ui/               # Button, Input, Select, Textarea, Card, Badge, Spinner, Skeleton, EmptyState, ConfirmDialog
         │   ├── wizard/           # EventWizard.jsx (6-step create/edit wizard)
-        │   └── events/           # EventGalleryManager.jsx (multi-image gallery uploader)
-        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage, ProfilePage, EventListPage, CreateEventPage, EditEventPage, EventDetailPage, NotFoundPage
+        │   ├── events/           # EventGalleryManager.jsx (multi-image gallery uploader)
+        │   ├── builder/          # SortableSectionList.jsx (dnd-kit + up/down), SectionEditorPanel.jsx, ThemeCustomizer.jsx
+        │   └── templates/        # LandingPageRenderer.jsx, TemplateModernConference.jsx, TemplateMinimalProfessional.jsx
+        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage, ProfilePage, EventListPage, CreateEventPage, EditEventPage, EventDetailPage, LandingPageBuilderPage, NotFoundPage
 ```
 
 ---
@@ -107,7 +110,7 @@ EventManagement/
 | `/events/create` | `CreateEventPage` | Organization | JWT (`organization`) | Dashboard/Events → 6-Step `EventWizard` → `/events/:id` | Implemented (Phase 3) |
 | `/events/:id` | `EventDetailPage` | Organization | JWT (`organization`) | Event List → `EventWorkspaceLayout` Overview, Status Controls & Gallery | Implemented (Phase 3) |
 | `/events/:id/edit` | `EditEventPage` | Organization | JWT (`organization`) | Event Workspace → 6-Step `EventWizard` (Edit mode) → `/events/:id` | Implemented (Phase 3) |
-| `/events/:id/builder` | `LandingPageBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Visual Landing Page Builder & Live Preview | Planned (Phase 4) |
+| `/events/:id/builder` | `LandingPageBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Visual Landing Page Builder (`dnd-kit`, 9 sections, 2 templates, live Desktop/Mobile preview) | Implemented (Phase 4) |
 | `/events/:id/form-builder` | `FormBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Dynamic Registration Form Builder | Planned (Phase 5) |
 | `/events/:id/tickets` | `TicketManagementPage` | Organization | JWT (`organization`) | Event Tabs → Ticket Categories & Capacity Settings | Planned (Phase 6) |
 | `/events/:id/participants` | `ParticipantsPage` | Organization | JWT (`organization`) | Event Tabs → Participant Search, Filter & CSV Export | Planned (Phase 8) |
@@ -152,9 +155,13 @@ EventManagement/
 | `GET` / `PUT` / `PATCH` / `DELETE` | `/api/events/{id}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Retrieve, update, or delete an owned event | `EventDetailPage`, `EditEventPage` |
 | `POST` | `/api/events/{id}/{publish\|unpublish\|close-registrations\|reopen-registrations\|cancel}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Transition event status or registration availability | `EventWorkspaceLayout` |
 | `GET` / `POST` / `DELETE` | `/api/events/{id}/gallery/` & `gallery/{image_id}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Manage multiple promotional gallery images | `EventGalleryManager` |
+| `GET` / `PUT` | `/api/events/{id}/page/` | `IsOrganizationUser`, `IsOrganizationOwner` | Fetch/initialize or bulk-save `EventPage` template, theme & sections | `LandingPageBuilderPage` |
+| `GET` / `POST` | `/api/events/{id}/sections/` | `IsOrganizationUser`, `IsOrganizationOwner` | List or append a new `PageSection` | `LandingPageBuilderPage` |
+| `PATCH` / `DELETE` | `/api/events/{id}/sections/{section_id}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Update or remove a section & normalize order | `LandingPageBuilderPage` |
+| `POST` | `/api/events/{id}/sections/reorder/` | `IsOrganizationUser`, `IsOrganizationOwner` | Persist ordered section IDs atomically | `LandingPageBuilderPage` |
+| `POST` | `/api/events/{id}/builder-upload/` | `IsOrganizationUser`, `IsOrganizationOwner` | Validate & upload custom hero/speaker/sponsor image | `SectionEditorPanel` |
 
-### Planned Endpoints (Phases 4–9)
-- **Landing Page Builder (`events`)**: `GET/PUT /api/events/{id}/page/`, `GET/POST /api/events/{id}/sections/`, `PATCH/DELETE /api/events/{id}/sections/{section_id}/`, `POST /api/events/{id}/sections/reorder/`
+### Planned Endpoints (Phases 5–9)
 - **Form Builder (`registrations`)**: `GET/POST /api/events/{id}/fields/`, `PATCH/DELETE /api/events/{id}/fields/{field_id}/`, `POST /api/events/{id}/fields/reorder/`
 - **Tickets (`registrations`)**: `GET/POST /api/events/{id}/tickets/`, `PATCH/DELETE /api/events/{id}/tickets/{ticket_id}/`
 - **Public (`events` & `registrations`)**: `GET /api/public/events/{slug}/`, `POST /api/public/events/{slug}/register/`, `GET /api/public/registrations/{verification_token}/verify/`, `GET /api/public/registrations/{verification_token}/ticket-qr/`, `POST /api/public/events/{slug}/report/`
@@ -315,7 +322,7 @@ erDiagram
 - [x] **Phase 1: Project initialization, React + Vite + Tailwind + Django + DRF + health check** *(Completed)*
 - [x] **Phase 2: Organization authentication, JWT rotation/blacklisting & profile management** *(Completed)*
 - [x] **Phase 3: Organization dashboard, 6-step event wizard, event CRUD & multi-image gallery** *(Completed)*
-- [ ] Landing page builder & dual templates
+- [x] **Phase 4: Visual landing page builder, dnd-kit + up/down reordering, 9 section types & 2 templates** *(Completed)*
 - [ ] Dynamic registration form builder
 - [ ] Ticket categories & concurrency-safe capacity
 - [ ] Publishing & public event URLs
@@ -374,9 +381,18 @@ npm run dev
   - `DashboardTests`: real-time counts (`total_events`, `active_events`, `upcoming_events`, `past_events`) isolated strictly to the requesting organization.
 - **Frontend (`npm run build` in `frontend/`):** Built cleanly in `5.92s` (`dist/assets/index-oUb24gO4.js` `321.51 kB`).
 
+### Phase 4 Verified Tests
+- **Backend (`backend\venv\Scripts\python.exe backend\manage.py test config accounts organizations events dashboard`):** `Ran 18 tests in 10.406s — OK`:
+  - `LandingPageBuilderTests`: starter page/section initialization, add/edit/toggle visibility/delete sections, atomic section reordering, switching between `modern_conference` and `minimal_professional` templates with custom colors & fonts, Pillow-validated builder image upload, and cross-organization isolation (`403`).
+- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `4.36s` (`dist/assets/index-BCwLf-pa.js` `414.50 kB`).
+
 ---
 
 ## L. Development Changelog
+
+### v0.4.0 — Phase 4: Visual Landing Page Builder & Templates (2026-12-10)
+- **Backend:** Added `events.EventPage` and `events.PageSection` + migration `0002`, `events/services.py`, theme/section serializers, page/section/reorder/builder-upload endpoints, and automated tests.
+- **Frontend:** Built `builderService.js`, `SortableSectionList` (`@dnd-kit` + up/down fallback), `SectionEditorPanel` (all 9 section types + custom image uploads), `ThemeCustomizer`, `TemplateModernConference`, `TemplateMinimalProfessional`, `LandingPageRenderer`, and `LandingPageBuilderPage` with Desktop/Mobile live preview and Save/Restore controls.
 
 ### v0.3.0 — Phase 3: Event Management & Organization Dashboard (2026-12-10)
 - **Backend:** Implemented `events.Event` and `events.EventImage` models + migration, `EventSerializer` date/time/mode/media validation, organization-isolated `events` views/urls, and `dashboard.OrganizationDashboardView`.

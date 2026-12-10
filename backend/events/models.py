@@ -121,3 +121,66 @@ class EventImage(models.Model):
     def __str__(self):
         return f'Image #{self.id} for {self.event.title}'
 
+
+class EventPage(models.Model):
+    """Landing page template and visual theme configuration for an Event."""
+
+    class TemplateKey(models.TextChoices):
+        MODERN_CONFERENCE = 'modern_conference', 'Modern Conference'
+        MINIMAL_PROFESSIONAL = 'minimal_professional', 'Minimal Professional Event'
+
+    event = models.OneToOneField(
+        Event,
+        on_delete=models.CASCADE,
+        related_name='page',
+    )
+    template_key = models.CharField(
+        max_length=40,
+        choices=TemplateKey.choices,
+        default=TemplateKey.MODERN_CONFERENCE,
+    )
+    theme_config = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f'Page config for {self.event.title} ({self.template_key})'
+
+
+class PageSection(models.Model):
+    """Ordered, toggleable content section on an Event landing page."""
+
+    class SectionType(models.TextChoices):
+        HERO = 'hero', 'Hero Section'
+        ABOUT = 'about', 'About the Event'
+        HIGHLIGHTS = 'highlights', 'Event Highlights'
+        SCHEDULE = 'schedule', 'Event Schedule'
+        SPEAKERS = 'speakers', 'Speakers / Guests'
+        SPONSORS = 'sponsors', 'Sponsors'
+        VENUE = 'venue', 'Venue Details'
+        FAQ = 'faq', 'FAQs'
+        CONTACT = 'contact', 'Contact Information'
+
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.CASCADE,
+        related_name='sections',
+    )
+    section_type = models.CharField(max_length=30, choices=SectionType.choices)
+    title = models.CharField(max_length=255)
+    content = models.JSONField(default=dict)
+    display_order = models.PositiveIntegerField(default=0, db_index=True)
+    is_visible = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['display_order', 'id']
+        indexes = [
+            models.Index(fields=['event', 'display_order']),
+        ]
+
+    def __str__(self):
+        return f'{self.event.title} - {self.section_type} ({self.display_order})'
+
+

@@ -1,10 +1,15 @@
 from django.urls import path
 from .views import (
+    BuilderImageUploadView,
     EventDetailView,
     EventGalleryDetailView,
     EventGalleryView,
     EventListCreateView,
+    EventPageView,
     EventStatusActionView,
+    PageSectionDetailView,
+    PageSectionListCreateView,
+    PageSectionReorderView,
 )
 
 urlpatterns = [
@@ -25,5 +30,10 @@ urlpatterns = [
     path('<int:pk>/cancel/', EventStatusActionView.as_view(action='cancel'), name='event-cancel'),
     path('<int:pk>/gallery/', EventGalleryView.as_view(), name='event-gallery'),
     path('<int:pk>/gallery/<int:image_id>/', EventGalleryDetailView.as_view(), name='event-gallery-detail'),
+    path('<int:pk>/page/', EventPageView.as_view(), name='event-page'),
+    path('<int:pk>/sections/', PageSectionListCreateView.as_view(), name='event-sections'),
+    path('<int:pk>/sections/reorder/', PageSectionReorderView.as_view(), name='event-sections-reorder'),
+    path('<int:pk>/sections/<int:section_id>/', PageSectionDetailView.as_view(), name='event-section-detail'),
+    path('<int:pk>/builder-upload/', BuilderImageUploadView.as_view(), name='event-builder-upload'),
 ]
 
