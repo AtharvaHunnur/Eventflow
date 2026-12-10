@@ -1,12 +1,17 @@
-"""Organization dashboard aggregation API."""
+"""Organization dashboard and per-event analytics APIs."""
 from django.apps import apps
+from django.db.models import Count
+from django.db.models.functions import TruncDate
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import IsOrganizationUser
+from accounts.permissions import IsOrganizationOwner, IsOrganizationUser
 from events.models import Event
 from events.serializers import EventSerializer
+from registrations.models import Registration
+from registrations.services import compute_event_availability
 
 
 class OrganizationDashboardView(APIView):
@@ -79,5 +84,56 @@ class OrganizationDashboardView(APIView):
                 past_qs[:5], many=True, context={'request': request}
             ).data,
             'recent_registrations': recent_registrations,
+        })
+
+
+class EventAnalyticsView(APIView):
+    """GET /api/events/{id}/stats/ — Per-event analytics, ticket breakdown & Recharts trends."""
+
+    permission_classes = [IsOrganizationUser, IsOrganizationOwner]
+
+    def get(self, request, pk):
+        event = get_object_or_404(Event, pk=pk)
+        self.check_object_permissions(request, event)
+
+        availability = compute_event_availability(event)
+        confirmed_qs = event.registrations.filter(status=Registration.Status.CONFIRMED)
+        cancelled_count = event.registrations.filter(status=Registration.Status.CANCELLED).count()
+
+        by_ticket = [
+            {
+                'id': t.id,
+                'name': t.name,
+                'sold_count': t.sold_count,
+                'total_quantity': t.total_quantity,
+                'remaining_seats': t.remaining_seats,
+                'is_available': t.is_available,
+            }
+            for t in event.ticket_categories.all()
+        ]
+
+        trends_qs = (
+            confirmed_qs.annotate(date=TruncDate('created_at'))
+            .values('date')
+            .annotate(count=Count('id'))
+            .order_by('date')
+        )
+        trends = [
+            {'date': row['date'].isoformat(), 'count': row['count']}
+            for row in trends_qs
+            if row['date'] is not None
+        ]
+
+        return Response({
+            'event_id': event.id,
+            'event_title': event.title,
+            'total_registrations': confirmed_qs.count(),
+            'cancelled_registrations': cancelled_count,
+            'max_capacity': event.max_capacity,
+            'seats_remaining': availability['overall_remaining'],
+            'can_register': availability['can_register'],
+            'registration_status_reason': availability['reason'],
+            'by_ticket_category': by_ticket,
+            'trends_over_time': trends,
         })
 

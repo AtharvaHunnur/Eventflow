@@ -52,6 +52,7 @@ EventManagement/
 │   │   ├── permissions.py        # IsOrganizationUser, IsOrganizationOwner, IsPlatformAdmin
 │   │   ├── serializers.py        # Signup, Login, AdminLogin, Logout, UserSerializer, JWT pair builder
 │   │   ├── views.py / urls.py / admin.py / tests.py
+│   │   ├── management/commands/seed_demo.py # Idempotent demo organization, admin, event & sample registration seeder
 │   │   └── migrations/0001_initial.py
 │   ├── organizations/
 │   │   ├── models.py             # Organization tenant model (owner, name, slug, email, phone, logo, is_active)
@@ -69,27 +70,30 @@ EventManagement/
 │   │   ├── models.py             # RegistrationField, TicketCategory, Registration & RegistrationFile models
 │   │   ├── services.py           # Predefined catalog, validation, capacity checks, email sender, QR & PNG ticket pass renderer
 │   │   ├── serializers.py        # RegistrationField, TicketCategory, Registration & PublicRegistrationVerification serializers
-│   │   ├── views.py              # Field/Ticket CRUD, atomic PublicEventRegisterView, Verify, QR & Ticket Card PNG views
-│   │   ├── urls.py               # /api/events/{id}/fields/*, /tickets/*, /api/public/*
+│   │   ├── views.py              # Field/Ticket CRUD, atomic register, verify, QR/card PNG, participant search/filter & CSV export
+│   │   ├── urls.py               # /api/events/{id}/fields/*, /tickets/*, /registrations/*, /export/, /api/public/*
 │   │   ├── admin.py / tests.py
 │   │   └── migrations/0001..0003
 │   └── dashboard/
-│       ├── views.py              # OrganizationDashboardView (real ORM stats, upcoming/past events, recent registrations)
-│       ├── urls.py               # /api/dashboard/
-│       └── tests.py              # Dashboard aggregation & cross-org isolation tests
+│       ├── views.py              # OrganizationDashboardView & EventAnalyticsView (Recharts time-series + category breakdown)
+│       ├── admin_views.py        # AdminOverviewView, AdminOrganizationList/DetailView, AdminEventList/DetailView, AdminReportListView
+│       ├── urls.py / admin_urls.py # /api/dashboard/ and /api/admin/*
+│       └── tests.py              # Dashboard aggregation, event analytics & platform admin isolation tests
+├── render.yaml                   # Render blueprint for Django + Gunicorn deployment
 └── frontend/
     ├── index.html
     ├── package.json
+    ├── vercel.json               # Vercel SPA rewrite configuration
     ├── postcss.config.js / tailwind.config.js / vite.config.js
     └── src/
         ├── main.jsx
-        ├── App.jsx               # BrowserRouter with Public, Auth, Protected Organization & Event routes, 404
+        ├── App.jsx               # BrowserRouter with Public, Auth, Protected Organization, Event Workspace & Admin routes, 404
         ├── index.css
         ├── utils/                # tokenStorage.js, errorUtils.js
-        ├── services/             # api.js, authService.js, eventService.js, builderService.js, formBuilderService.js, ticketService.js, publicService.js, dashboardService.js
+        ├── services/             # api.js, authService.js, eventService.js, builderService.js, formBuilderService.js, ticketService.js, participantService.js, publicService.js, dashboardService.js, adminService.js
         ├── context/              # AuthContext.jsx, ToastContext.jsx
         ├── routes/               # ProtectedRoute.jsx
-        ├── layouts/              # AuthLayout.jsx, OrganizationLayout.jsx, EventWorkspaceLayout.jsx, PublicLayout.jsx
+        ├── layouts/              # AuthLayout.jsx, OrganizationLayout.jsx, EventWorkspaceLayout.jsx, AdminLayout.jsx, PublicLayout.jsx
         ├── components/
         │   ├── ui/               # Button, Input, Select, Textarea, Card, Badge, Spinner, Skeleton, EmptyState, ConfirmDialog
         │   ├── wizard/           # EventWizard.jsx (6-step create/edit wizard)
@@ -97,7 +101,7 @@ EventManagement/
         │   ├── builder/          # SortableSectionList.jsx (dnd-kit + up/down), SectionEditorPanel.jsx, ThemeCustomizer.jsx
         │   ├── formBuilder/      # DynamicFormRenderer.jsx, FieldEditorPanel.jsx
         │   └── templates/        # LandingPageRenderer.jsx, TemplateModernConference.jsx, TemplateMinimalProfessional.jsx
-        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage, ProfilePage, EventListPage, CreateEventPage, EditEventPage, EventDetailPage, LandingPageBuilderPage, FormBuilderPage, TicketManagementPage, PublicEventPage, RegistrationConfirmationPage, VerifyRegistrationPage, NotFoundPage
+        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage, ProfilePage, EventListPage, CreateEventPage, EditEventPage, EventDetailPage, LandingPageBuilderPage, FormBuilderPage, TicketManagementPage, ParticipantsPage, EventAnalyticsPage, PublicEventPage, RegistrationConfirmationPage, VerifyRegistrationPage, AdminLoginPage, AdminDashboardPage, AdminOrganizationsPage, AdminEventsPage, NotFoundPage
 ```
 
 ---
@@ -121,15 +125,15 @@ EventManagement/
 | `/events/:id/builder` | `LandingPageBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Visual Landing Page Builder (`dnd-kit`, 9 sections, 2 templates, live Desktop/Mobile preview) | Implemented (Phase 4) |
 | `/events/:id/form-builder` | `FormBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Dynamic Form Builder (11 presets, 10 types, dnd-kit + live validation preview) | Implemented (Phase 5) |
 | `/events/:id/tickets` | `TicketManagementPage` | Organization | JWT (`organization`) | Event Tabs → Ticket Categories, Capacity Limits & Registration Window | Implemented (Phase 6) |
-| `/events/:id/participants` | `ParticipantsPage` | Organization | JWT (`organization`) | Event Tabs → Participant Search, Filter & CSV Export | Planned (Phase 8) |
-| `/events/:id/analytics` | `EventAnalyticsPage` | Organization | JWT (`organization`) | Event Tabs → Recharts Trends & Category Breakdown | Planned (Phase 8) |
+| `/events/:id/participants` | `ParticipantsPage` | Organization | JWT (`organization`) | Event Tabs → Paginated Participants, Search, Filters, Detail Modal & CSV Export | Implemented (Phase 8) |
+| `/events/:id/analytics` | `EventAnalyticsPage` | Organization | JWT (`organization`) | Event Tabs → Recharts Registration Trends & Ticket Category Charts | Implemented (Phase 8) |
 | `/event/:slug` | `PublicEventPage` | Public | None | Public Share URL → Dynamic Template, Seat Availability, Ticket Picker & Registration Submission | Implemented (Phase 7) |
 | `/event/:slug/confirmation/:verificationToken` | `RegistrationConfirmationPage` | Public | None | Registration Submit → Confirmation, QR Code & Downloadable PNG Ticket | Implemented (Phase 7) |
 | `/verify/:verificationToken` | `VerifyRegistrationPage` | Public | None | QR Scan URL → Safe Ticket Verification Status (no PII exposed) | Implemented (Phase 7) |
-| `/admin/login` | `AdminLoginPage` | Public | None | Direct URL → Admin Login → `/admin` | Planned (Phase 9) |
-| `/admin` | `AdminDashboardPage` | Admin | JWT (`admin`) | Admin Login → Platform Overview | Planned (Phase 9) |
-| `/admin/organizations` | `AdminOrganizationsPage` | Admin | JWT (`admin`) | Admin Sidebar → Activate/Deactivate Organizations | Planned (Phase 9) |
-| `/admin/events` | `AdminEventsPage` | Admin | JWT (`admin`) | Admin Sidebar → Moderate / Takedown Events | Planned (Phase 9) |
+| `/admin/login` | `AdminLoginPage` | Public | None | Direct URL / Footer / Login link → Admin Login → `/admin` | Implemented (Phase 9) |
+| `/admin` | `AdminDashboardPage` | Admin | JWT (`admin`) | Admin Login → Platform Overview Metrics | Implemented (Phase 9) |
+| `/admin/organizations` | `AdminOrganizationsPage` | Admin | JWT (`admin`) | Admin Sidebar → Search & Activate/Deactivate Organizations | Implemented (Phase 9) |
+| `/admin/events` | `AdminEventsPage` | Admin | JWT (`admin`) | Admin Sidebar → Moderate/Takedown Events & View Reports | Implemented (Phase 9) |
 | `*` | `NotFoundPage` | Any | None | Unmatched routes → 404 screen with link to `/` | Implemented (Phase 2) |
 
 ---
@@ -180,10 +184,14 @@ EventManagement/
 | `GET` | `/api/public/registrations/{verification_token}/verify/` | AllowAny | Safe public ticket verification status (excludes email/answers) | `VerifyRegistrationPage`, `RegistrationConfirmationPage` |
 | `GET` | `/api/public/registrations/{verification_token}/ticket-qr/` | AllowAny | Render QR code PNG pointing to verification URL | `RegistrationConfirmationPage` |
 | `GET` | `/api/public/registrations/{verification_token}/ticket-card/` | AllowAny | Downloadable PNG pass with event info, registration ID & embedded QR | `RegistrationConfirmationPage` |
-
-### Planned Endpoints (Phases 8–9)
-- **Participants & Analytics (`registrations` & `dashboard`)**: `GET /api/events/{id}/registrations/`, `GET /api/events/{id}/registrations/{registration_id}/`, `GET /api/events/{id}/export/`, `GET /api/events/{id}/stats/`
-- **Platform Admin (`dashboard`)**: `GET /api/admin/overview/`, `GET /api/admin/organizations/`, `PATCH /api/admin/organizations/{id}/`, `GET /api/admin/events/`, `PATCH /api/admin/events/{id}/`
+| `GET` | `/api/events/{id}/registrations/` | `IsOrganizationUser`, `IsOrganizationOwner` | Paginated participant list (search + ticket/date/status filters) | `ParticipantsPage` |
+| `GET` | `/api/events/{id}/registrations/{reg_id}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Full participant details, answers & uploaded file links | `ParticipantsPage` |
+| `GET` | `/api/events/{id}/export/` | `IsOrganizationUser`, `IsOrganizationOwner` | Stream filtered participants & dynamic form answers as CSV | `ParticipantsPage` |
+| `GET` | `/api/events/{id}/stats/` | `IsOrganizationUser`, `IsOrganizationOwner` | Capacity stats, ticket breakdown & Recharts registration trends | `EventAnalyticsPage` |
+| `GET` | `/api/admin/overview/` | `IsPlatformAdmin` | Platform-wide org, event, registration & report counts | `AdminDashboardPage` |
+| `GET` / `PATCH` | `/api/admin/organizations/` & `{id}/` | `IsPlatformAdmin` | List organizations or activate/deactivate an organization | `AdminOrganizationsPage` |
+| `GET` / `PATCH` | `/api/admin/events/` & `{id}/` | `IsPlatformAdmin` | List all events or take down / restore an event | `AdminEventsPage` |
+| `GET` | `/api/admin/reports/` | `IsPlatformAdmin` | List visitor-submitted event moderation reports | `AdminEventsPage` |
 
 ---
 
@@ -343,8 +351,13 @@ erDiagram
 - [x] **Phase 5: Dynamic registration form builder (11 presets, 10 field types, validation rules & live preview)** *(Completed)*
 - [x] **Phase 6: Ticket categories, capacity windows, publishing & public event pages** *(Completed)*
 - [x] **Phase 7: Participant registration, atomic capacity lock, confirmation email & downloadable QR tickets** *(Completed)*
-- [ ] Event management dashboard, analytics charts & CSV export
-- [ ] Platform admin panel
+- [x] **Phase 8: Event participant management, search/filters, CSV export & Recharts analytics** *(Completed)*
+- [x] **Phase 9: Platform administrator panel (org activation, event moderation & reports)** *(Completed)*
+- [x] **Phase 10: Deployment configs (`render.yaml`, `vercel.json`, `build.sh`), demo seeder & full test verification** *(Completed locally; ready for live cloud deploy)*
+
+### Skipped / Deferred Items & Limitations
+- **Live Cloud Deployment URL:** No cloud hosting credentials (Render/Vercel/PostgreSQL/S3) are configured in this local workspace, so live cloud provisioning is documented in Section J below with `render.yaml`, `backend/build.sh`, and `frontend/vercel.json` ready to deploy.
+- **Demo Video Walkthrough:** Recorded walkthrough to be captured by the presenter after deploying to Render + Vercel.
 
 ---
 
@@ -372,10 +385,28 @@ npm install
 npm run dev
 ```
 
+### Optional Demo Data & Test Credentials
+To populate a ready-to-demo organization, published event (`/event/techfest-2027`), dynamic form, ticket tiers, and platform admin account locally:
+```bash
+.\venv\Scripts\python.exe manage.py seed_demo
+```
+- **Organization Demo Account:** `demo@technova.org` / `DemoOrg#2027`
+- **Platform Admin Account:** `admin@eventflow.org` / `AdminPass#2027`
+
 ---
 
 ## J. Deployment Documentation
-*(To be completed with live Render + Vercel + PostgreSQL configuration and verified URLs in Phase 10.)*
+
+### 1. Backend on Render (with PostgreSQL & Persistent Media)
+1. Provision a managed **PostgreSQL** instance (Render Postgres / Neon) and note its `DATABASE_URL`.
+2. Provision an **S3-compatible object storage bucket** (Cloudflare R2 or AWS S3) for persistent media uploads (`USE_S3_MEDIA=True`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_ENDPOINT_URL`) so banners, logos, and registration attachments persist across redeploys.
+3. Deploy the `backend/` directory using [render.yaml](render.yaml) (Build: `./build.sh` running `pip install`, `collectstatic --noinput`, and `migrate`; Start: `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT`).
+4. Set production environment variables (`DJANGO_DEBUG=False`, strong `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `FRONTEND_BASE_URL`, SMTP credentials, and `DATABASE_URL`).
+
+### 2. Frontend on Vercel
+1. Import the repository into Vercel with **Root Directory** set to `frontend`.
+2. Set `VITE_API_BASE_URL=https://<your-render-backend>.onrender.com/api`.
+3. `frontend/vercel.json` configures SPA rewrites (`/(.*) -> /index.html`) so deep links like `/event/techfest-2027` and `/admin` work directly.
 
 ---
 
@@ -417,9 +448,21 @@ npm run dev
   - `PublicRegistrationEmailAndQrTests`: multipart registration with file upload, confirmation email delivery via Django email backend, graceful survival when SMTP raises an error, duplicate email rejection (`409`), ticket sold-out & overall `max_capacity` enforcement (`409`), safe public verification excluding email/answers, QR PNG & downloadable Ticket Card PNG endpoints.
 - **Frontend (`npm run build` in `frontend/`):** Built cleanly in `5.11s` (`dist/assets/index-CCLn8C7g.js` `458.61 kB`).
 
+### Phase 8–10 Verified Tests & Live Smoke Check
+- **Backend (`backend\venv\Scripts\python.exe backend\manage.py test config accounts organizations events dashboard registrations`):** `Ran 25 tests in 19.502s — OK`:
+  - `ParticipantManagementAndExportTests`: paginated participants list, search by phone/name/email, ticket category filtering, participant detail modal payload, UTF-8 CSV export including custom dynamic form columns (`College / University`), analytics `/stats/` trends & remaining seats, and strict Org A vs Org B isolation (`403`).
+  - `PlatformAdminTests`: ordinary organization blocked (`403`) from `/api/admin/*`, admin overview counts, event takedown removing public visibility (`404`), and organization deactivation blocking org API access (`403`).
+- **Demo Seeder & Static Collection:** Verified `python manage.py seed_demo` and `python manage.py collectstatic --noinput` (`154 static files copied`).
+- **Live Local HTTP End-to-End Smoke Test:** Started Django `runserver` on `127.0.0.1:8011` and verified `GET /api/health/` (`ok`), `GET /api/public/events/techfest-2027/`, `POST /api/auth/login/` (`demo@technova.org`), and `GET /api/dashboard/` (`total_events=1`, `total_registrations=2`).
+- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `7.99s` (`dist/assets/index-B_TiJj2C.js` `898.95 kB`).
+
 ---
 
 ## L. Development Changelog
+
+### v1.0.0 — Phases 8–10: Participants, Analytics, Admin Panel & Deployment Config (2026-12-10)
+- **Backend:** Added participant filtering/pagination/CSV export (`registrations/views.py`), `EventAnalyticsView` (`dashboard/views.py`), full `PlatformAdmin` moderation APIs (`dashboard/admin_views.py`), `seed_demo` management command, `render.yaml`, and `backend/build.sh`.
+- **Frontend:** Built `ParticipantsPage`, `EventAnalyticsPage` (Recharts `AreaChart` & `BarChart`), `AdminLayout`, `AdminLoginPage`, `AdminDashboardPage`, `AdminOrganizationsPage`, `AdminEventsPage`, and `frontend/vercel.json`.
 
 ### v0.7.0 — Phase 7: Participant Registration, Email & QR Tickets (2026-12-10)
 - **Backend:** Added `registrations.Registration` & `RegistrationFile` + migration `0003`, atomic `select_for_update()` registration allocation, confirmation email sender with graceful error handling, `qrcode` + Pillow ticket pass PNG generator, and safe verification endpoint.

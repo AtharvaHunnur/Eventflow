@@ -107,3 +107,4 @@ export default function VerifyRegistrationPage() {
     </div>
   );
 }
+

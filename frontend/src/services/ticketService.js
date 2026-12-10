@@ -20,3 +20,4 @@ export const ticketService = {
     await api.delete(`/events/${eventId}/tickets/${ticketId}/`);
   },
 };
+

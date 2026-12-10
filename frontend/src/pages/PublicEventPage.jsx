@@ -130,13 +130,12 @@ export default function PublicEventPage() {
                     type="button"
                     disabled={disabled}
                     onClick={() => setSelectedTicketId(ticket.id)}
-                    className={`text-left p-4 rounded-xl border transition-all ${
-                      disabled
+                    className={`text-left p-4 rounded-xl border transition-all ${disabled
                         ? 'opacity-50 cursor-not-allowed bg-slate-50 border-slate-200'
                         : selected
-                        ? 'border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-500/20'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
-                    }`}
+                          ? 'border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-500/20'
+                          : 'border-slate-200 hover:border-slate-300 bg-white'
+                      }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-slate-900 inline-flex items-center gap-1.5">

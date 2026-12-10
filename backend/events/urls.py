@@ -1,4 +1,5 @@
 from django.urls import path
+from dashboard.views import EventAnalyticsView
 from .views import (
     BuilderImageUploadView,
     EventDetailView,
@@ -35,5 +36,6 @@ urlpatterns = [
     path('<int:pk>/sections/reorder/', PageSectionReorderView.as_view(), name='event-sections-reorder'),
     path('<int:pk>/sections/<int:section_id>/', PageSectionDetailView.as_view(), name='event-section-detail'),
     path('<int:pk>/builder-upload/', BuilderImageUploadView.as_view(), name='event-builder-upload'),
+    path('<int:pk>/stats/', EventAnalyticsView.as_view(), name='event-stats'),
 ]
 

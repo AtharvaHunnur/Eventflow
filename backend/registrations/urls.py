@@ -1,5 +1,8 @@
 from django.urls import path
 from .views import (
+    EventRegistrationDetailView,
+    EventRegistrationExportCSVView,
+    EventRegistrationListView,
     PublicEventRegisterView,
     PublicRegistrationQRView,
     PublicRegistrationTicketCardView,
@@ -34,6 +37,21 @@ urlpatterns = [
         'events/<int:pk>/tickets/<int:ticket_id>/',
         TicketCategoryDetailView.as_view(),
         name='event-ticket-detail',
+    ),
+    path(
+        'events/<int:pk>/registrations/',
+        EventRegistrationListView.as_view(),
+        name='event-registrations',
+    ),
+    path(
+        'events/<int:pk>/registrations/<int:reg_id>/',
+        EventRegistrationDetailView.as_view(),
+        name='event-registration-detail',
+    ),
+    path(
+        'events/<int:pk>/export/',
+        EventRegistrationExportCSVView.as_view(),
+        name='event-registrations-export',
     ),
     path(
         'public/events/<slug:slug>/register/',

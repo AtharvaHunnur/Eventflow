@@ -465,3 +465,148 @@ class PublicRegistrationEmailAndQrTests(APITestCase):
         self.assertEqual(res.status_code, 201)
         self.assertFalse(res.json()['confirmation_email_sent'])
 
+
+class ParticipantManagementAndExportTests(APITestCase):
+    def setUp(self):
+        res_a = self.client.post(
+            '/api/auth/signup/',
+            {
+                'organization_name': 'Export Org A',
+                'email': 'exporta@events.org',
+                'phone': '+91 9333300001',
+                'password': 'ExportPassword#2027',
+            },
+            format='json',
+        )
+        self.token_a = res_a.json()['tokens']['access']
+
+        res_b = self.client.post(
+            '/api/auth/signup/',
+            {
+                'organization_name': 'Export Org B',
+                'email': 'exportb@events.org',
+                'phone': '+91 9333300002',
+                'password': 'ExportPassword#2027',
+            },
+            format='json',
+        )
+        self.token_b = res_b.json()['tokens']['access']
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+        ev = self.client.post(
+            '/api/events/',
+            {
+                'title': 'Developer Expo 2027',
+                'description': 'Expo description.',
+                'category': 'conference',
+                'event_date': (timezone.localdate() + timedelta(days=25)).isoformat(),
+                'start_time': '10:00:00',
+                'end_time': '18:00:00',
+                'mode': 'offline',
+                'venue_name': 'Expo Center',
+                'organizer_name': 'Karan',
+                'organizer_email': 'karan@events.org',
+                'organizer_phone': '+91 9333300001',
+                'max_capacity': 50,
+            },
+            format='json',
+        ).json()
+        self.event_id = ev['id']
+        self.slug = ev['slug']
+
+        self.client.post(
+            f'/api/events/{self.event_id}/fields/',
+            {
+                'field_key': 'college_university',
+                'label': 'College / University',
+                'field_type': 'short_text',
+                'is_required': False,
+            },
+            format='json',
+        )
+
+        tickets = self.client.get(f'/api/events/{self.event_id}/tickets/').json()
+        self.general_id = tickets[0]['id']
+        self.vip_id = self.client.post(
+            f'/api/events/{self.event_id}/tickets/',
+            {'name': 'VIP Pass', 'total_quantity': 10},
+            format='json',
+        ).json()['id']
+
+        self.client.post(f'/api/events/{self.event_id}/publish/')
+
+        anon = self.client.__class__()
+        anon.post(
+            f'/api/public/events/{self.slug}/register/',
+            {
+                'ticket_category_id': self.general_id,
+                'answers': {
+                    'full_name': 'Aarav Mehta',
+                    'email': 'aarav@example.com',
+                    'phone': '+91 9811111111',
+                    'college_university': 'IIT Delhi',
+                },
+            },
+            format='json',
+        )
+        anon.post(
+            f'/api/public/events/{self.slug}/register/',
+            {
+                'ticket_category_id': self.vip_id,
+                'answers': {
+                    'full_name': 'Diya Kapoor',
+                    'email': 'diya@example.com',
+                    'phone': '+91 9822222222',
+                    'college_university': 'NIT Trichy',
+                },
+            },
+            format='json',
+        )
+
+    def test_search_filter_detail_csv_export_and_isolation(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+
+        # Paginated list
+        list_res = self.client.get(f'/api/events/{self.event_id}/registrations/')
+        self.assertEqual(list_res.status_code, 200)
+        self.assertEqual(list_res.json()['count'], 2)
+
+        # Search by phone
+        phone_res = self.client.get(f'/api/events/{self.event_id}/registrations/?search=9822222222')
+        self.assertEqual(phone_res.json()['count'], 1)
+        self.assertEqual(phone_res.json()['results'][0]['participant_name'], 'Diya Kapoor')
+
+        # Filter by ticket category
+        vip_res = self.client.get(
+            f'/api/events/{self.event_id}/registrations/?ticket_category={self.vip_id}'
+        )
+        self.assertEqual(vip_res.json()['count'], 1)
+        reg_pk = vip_res.json()['results'][0]['id']
+
+        # Detail endpoint
+        detail_res = self.client.get(f'/api/events/{self.event_id}/registrations/{reg_pk}/')
+        self.assertEqual(detail_res.status_code, 200)
+        self.assertEqual(detail_res.json()['answers']['college_university'], 'NIT Trichy')
+
+        # CSV export includes dynamic column header & values
+        csv_res = self.client.get(f'/api/events/{self.event_id}/export/')
+        self.assertEqual(csv_res.status_code, 200)
+        self.assertIn('text/csv', csv_res['Content-Type'])
+        csv_body = csv_res.content.decode('utf-8')
+        self.assertIn('College / University', csv_body)
+        self.assertIn('IIT Delhi', csv_body)
+        self.assertIn('NIT Trichy', csv_body)
+
+        # Analytics stats endpoint
+        stats_res = self.client.get(f'/api/events/{self.event_id}/stats/')
+        self.assertEqual(stats_res.status_code, 200)
+        self.assertEqual(stats_res.json()['total_registrations'], 2)
+        self.assertEqual(stats_res.json()['seats_remaining'], 48)
+        self.assertEqual(len(stats_res.json()['trends_over_time']), 1)
+
+        # Organization B cannot access participants, export, or stats
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_b}')
+        self.assertEqual(self.client.get(f'/api/events/{self.event_id}/registrations/').status_code, 403)
+        self.assertEqual(self.client.get(f'/api/events/{self.event_id}/export/').status_code, 403)
+        self.assertEqual(self.client.get(f'/api/events/{self.event_id}/stats/').status_code, 403)
+

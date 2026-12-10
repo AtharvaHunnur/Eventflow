@@ -51,7 +51,12 @@ export default function PublicLayout() {
       <footer className="bg-white border-t border-slate-200 py-6">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <p>EventFlow &mdash; SaaS Event Management &amp; Registration Platform</p>
-          <p>Built with React.js, Tailwind CSS, Django REST Framework &amp; PostgreSQL</p>
+          <div className="flex items-center gap-4">
+            <Link to="/admin/login" className="hover:text-indigo-600">
+              Admin Portal
+            </Link>
+            <span>React.js &middot; Django REST Framework &middot; PostgreSQL</span>
+          </div>
         </div>
       </footer>
     </div>

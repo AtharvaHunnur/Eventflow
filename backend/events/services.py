@@ -34,10 +34,20 @@ def default_section_content(event, section_type):
             ]
         }
     if section_type == PageSection.SectionType.SCHEDULE:
+        start_str = (
+            event.start_time[:5]
+            if isinstance(event.start_time, str)
+            else event.start_time.strftime('%H:%M')
+        )
+        end_str = (
+            event.end_time[:5]
+            if isinstance(event.end_time, str)
+            else event.end_time.strftime('%H:%M')
+        )
         return {
             'items': [
                 {
-                    'time': f'{event.start_time.strftime("%H:%M")} - {event.end_time.strftime("%H:%M")}',
+                    'time': f'{start_str} - {end_str}',
                     'session_title': 'Main Event Program',
                     'description': event.description[:140] if event.description else '',
                     'speaker': event.organizer_name,

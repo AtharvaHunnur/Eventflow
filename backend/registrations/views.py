@@ -1,10 +1,13 @@
 """Views for dynamic registration form builder."""
+import csv
 import json
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -16,6 +19,7 @@ from .models import Registration, RegistrationField, RegistrationFile, TicketCat
 from .serializers import (
     PublicRegistrationVerificationSerializer,
     RegistrationFieldSerializer,
+    RegistrationSerializer,
     TicketCategorySerializer,
 )
 from .services import (
@@ -362,4 +366,127 @@ class PublicRegistrationTicketCardView(APIView):
         response['Content-Disposition'] = (
             f'attachment; filename="ticket-{registration.registration_id}.png"'
         )
+        return response
+
+
+def filter_event_registrations(event, query_params):
+    """Apply search, ticket category, status, and date filters for an Event."""
+    qs = event.registrations.select_related('ticket_category').prefetch_related('files')
+
+    search = (query_params.get('search') or '').strip()
+    if search:
+        qs = qs.filter(
+            Q(participant_name__icontains=search)
+            | Q(participant_email__icontains=search)
+            | Q(participant_phone__icontains=search)
+            | Q(registration_id__icontains=search)
+        )
+
+    ticket_id = (query_params.get('ticket_category') or '').strip()
+    if ticket_id:
+        qs = qs.filter(ticket_category_id=ticket_id)
+
+    reg_status = (query_params.get('status') or '').strip()
+    if reg_status:
+        qs = qs.filter(status=reg_status)
+
+    reg_date = (query_params.get('date') or '').strip()
+    if reg_date:
+        qs = qs.filter(created_at__date=reg_date)
+
+    date_from = (query_params.get('date_from') or '').strip()
+    if date_from:
+        qs = qs.filter(created_at__date__gte=date_from)
+
+    date_to = (query_params.get('date_to') or '').strip()
+    if date_to:
+        qs = qs.filter(created_at__date__lte=date_to)
+
+    return qs
+
+
+class ParticipantPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = 'page_size'
+    max_page_size = 100
+
+
+class EventRegistrationListView(APIView):
+    """GET /api/events/{id}/registrations/ — Paginated, filterable participant list."""
+
+    permission_classes = [IsOrganizationUser, IsOrganizationOwner]
+
+    def get(self, request, pk):
+        event = get_owned_event(self, request, pk)
+        qs = filter_event_registrations(event, request.query_params)
+        paginator = ParticipantPagination()
+        page = paginator.paginate_queryset(qs, request, view=self)
+        serializer = RegistrationSerializer(page, many=True, context={'request': request})
+        return paginator.get_paginated_response(serializer.data)
+
+
+class EventRegistrationDetailView(APIView):
+    """GET /api/events/{id}/registrations/{registration_id}/ — Single participant detail."""
+
+    permission_classes = [IsOrganizationUser, IsOrganizationOwner]
+
+    def get(self, request, pk, reg_id):
+        event = get_owned_event(self, request, pk)
+        registration = get_object_or_404(
+            Registration.objects.select_related('ticket_category').prefetch_related('files'),
+            pk=reg_id,
+            event=event,
+        )
+        return Response(RegistrationSerializer(registration, context={'request': request}).data)
+
+
+class EventRegistrationExportCSVView(APIView):
+    """GET /api/events/{id}/export/ — Export participants & dynamic answers as CSV."""
+
+    permission_classes = [IsOrganizationUser, IsOrganizationOwner]
+
+    def get(self, request, pk):
+        event = get_owned_event(self, request, pk)
+        qs = filter_event_registrations(event, request.query_params)
+        fields = list(event.registration_fields.all())
+
+        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = f'attachment; filename="{event.slug}-participants.csv"'
+        response.write('\ufeff')
+
+        writer = csv.writer(response)
+        header = [
+            'Registration ID',
+            'Participant Name',
+            'Email',
+            'Phone',
+            'Ticket Category',
+            'Status',
+            'Email Sent',
+            'Registered At',
+        ] + [f.label for f in fields]
+        writer.writerow(header)
+
+        for reg in qs:
+            answers = reg.answers or {}
+            dynamic_cols = []
+            for f in fields:
+                val = answers.get(f.field_key, '')
+                if isinstance(val, list):
+                    val = '; '.join(str(v) for v in val)
+                elif isinstance(val, bool):
+                    val = 'Yes' if val else 'No'
+                dynamic_cols.append(val)
+
+            writer.writerow([
+                reg.registration_id,
+                reg.participant_name,
+                reg.participant_email,
+                reg.participant_phone,
+                reg.ticket_category.name,
+                reg.status,
+                'Yes' if reg.confirmation_email_sent else 'No',
+                reg.created_at.strftime('%Y-%m-%d %H:%M:%S'),
+            ] + dynamic_cols)
+
         return response

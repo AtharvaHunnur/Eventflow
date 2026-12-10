@@ -96,6 +96,12 @@ export default function LoginPage() {
             Create an account
           </Link>
         </p>
+        <p className="text-xs text-slate-500">
+          Platform Administrator?{' '}
+          <Link to="/admin/login" className="font-medium text-slate-700 hover:text-indigo-600">
+            Admin Console
+          </Link>
+        </p>
       </div>
     </AuthLayout>
   );

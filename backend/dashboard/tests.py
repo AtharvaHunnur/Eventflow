@@ -5,6 +5,7 @@ from rest_framework.test import APITestCase
 
 from events.models import Event
 from organizations.models import Organization
+from accounts.models import User
 
 
 class DashboardTests(APITestCase):
@@ -96,4 +97,93 @@ class DashboardTests(APITestCase):
         self.assertEqual(len(data['upcoming_events']), 1)
         self.assertEqual(data['upcoming_events'][0]['title'], 'Upcoming Conf')
         self.assertEqual(len(data['past_events']), 1)
+
+
+class PlatformAdminTests(APITestCase):
+    def setUp(self):
+        org_res = self.client.post(
+            '/api/auth/signup/',
+            {
+                'organization_name': 'Moderation Org',
+                'email': 'mod@events.org',
+                'phone': '+91 9444400001',
+                'password': 'ModPassword#2027',
+            },
+            format='json',
+        )
+        self.org_token = org_res.json()['tokens']['access']
+        self.org = Organization.objects.get(email='mod@events.org')
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.org_token}')
+        ev = self.client.post(
+            '/api/events/',
+            {
+                'title': 'Reported Event',
+                'description': 'Test event.',
+                'category': 'meetup',
+                'event_date': (timezone.localdate() + timedelta(days=10)).isoformat(),
+                'start_time': '10:00:00',
+                'end_time': '13:00:00',
+                'mode': 'online',
+                'meeting_link': 'https://meet.example.com/mod',
+                'organizer_name': 'Mod',
+                'organizer_email': 'mod@events.org',
+                'organizer_phone': '+91 9444400001',
+            },
+            format='json',
+        ).json()
+        self.event_id = ev['id']
+        self.slug = ev['slug']
+        self.client.post(f'/api/events/{self.event_id}/publish/')
+
+        User.objects.create_superuser(
+            email='super@eventflow.org',
+            password='SuperPassword#2027',
+            full_name='Super Admin',
+        )
+        admin_res = self.client.post(
+            '/api/auth/admin-login/',
+            {'email': 'super@eventflow.org', 'password': 'SuperPassword#2027'},
+            format='json',
+        )
+        self.admin_token = admin_res.json()['tokens']['access']
+
+    def test_ordinary_org_blocked_and_admin_can_moderate(self):
+        # Ordinary org blocked from admin endpoints
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.org_token}')
+        self.assertEqual(self.client.get('/api/admin/overview/').status_code, 403)
+        self.assertEqual(self.client.get('/api/admin/organizations/').status_code, 403)
+        self.assertEqual(self.client.get('/api/admin/events/').status_code, 403)
+
+        # Admin can view overview, take down event, and deactivate organization
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.admin_token}')
+        ov = self.client.get('/api/admin/overview/')
+        self.assertEqual(ov.status_code, 200)
+        self.assertEqual(ov.json()['total_organizations'], 1)
+        self.assertEqual(ov.json()['published_events'], 1)
+
+        takedown = self.client.patch(
+            f'/api/admin/events/{self.event_id}/',
+            {'status': 'taken_down', 'takedown_reason': 'Policy violation'},
+            format='json',
+        )
+        self.assertEqual(takedown.status_code, 200)
+        self.assertEqual(takedown.json()['status'], 'taken_down')
+
+        # Taken down event disappears from public URL
+        anon = self.client.__class__()
+        self.assertEqual(anon.get(f'/api/public/events/{self.slug}/').status_code, 404)
+
+        # Deactivate organization
+        deact = self.client.patch(
+            f'/api/admin/organizations/{self.org.id}/',
+            {'is_active': False},
+            format='json',
+        )
+        self.assertEqual(deact.status_code, 200)
+        self.assertFalse(deact.json()['is_active'])
+
+        # Deactivated org is now blocked from org APIs
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.org_token}')
+        self.assertEqual(self.client.get('/api/events/').status_code, 403)
 
