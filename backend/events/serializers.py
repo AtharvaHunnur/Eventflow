@@ -5,7 +5,7 @@ from django.utils.text import slugify
 from rest_framework import serializers
 
 from config.validators import validate_image_file
-from .models import Event, EventImage, EventPage, PageSection
+from .models import Event, EventImage, EventPage, EventReport, PageSection
 
 
 class EventPageSerializer(serializers.ModelSerializer):
@@ -64,6 +64,59 @@ class EventImageSerializer(serializers.ModelSerializer):
     def validate_image(self, value):
         validate_image_file(value)
         return value
+
+
+class PublicEventSerializer(serializers.ModelSerializer):
+    """Public-safe event representation excluding private admin/org details."""
+
+    gallery_images = EventImageSerializer(many=True, read_only=True)
+    organization_name = serializers.CharField(source='organization.name', read_only=True)
+    organization_logo = serializers.ImageField(source='organization.logo', read_only=True)
+
+    class Meta:
+        model = Event
+        fields = [
+            'id',
+            'organization_name',
+            'organization_logo',
+            'title',
+            'slug',
+            'description',
+            'category',
+            'event_date',
+            'start_time',
+            'end_time',
+            'mode',
+            'venue_name',
+            'venue_address',
+            'meeting_link',
+            'organizer_name',
+            'organizer_email',
+            'organizer_phone',
+            'banner',
+            'logo',
+            'promo_video_url',
+            'max_capacity',
+            'registration_start',
+            'registration_end',
+            'registrations_open',
+            'gallery_images',
+        ]
+
+
+class EventReportSerializer(serializers.ModelSerializer):
+    """Serializer for public event abuse reports."""
+
+    class Meta:
+        model = EventReport
+        fields = ['id', 'reporter_email', 'reason', 'details', 'status', 'created_at']
+        read_only_fields = ['id', 'status', 'created_at']
+
+    def validate_reason(self, value):
+        cleaned = value.strip()
+        if len(cleaned) < 4:
+            raise serializers.ValidationError('Please provide a brief reason (at least 4 characters).')
+        return cleaned
 
 
 class EventSerializer(serializers.ModelSerializer):

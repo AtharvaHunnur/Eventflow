@@ -47,3 +47,37 @@ class RegistrationField(models.Model):
 
     def __str__(self):
         return f'{self.event.title}: {self.label} ({self.field_type})'
+
+
+class TicketCategory(models.Model):
+    """Free ticket tiers configured per Event."""
+
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.CASCADE,
+        related_name='ticket_categories',
+    )
+    name = models.CharField(max_length=150)
+    description = models.TextField(blank=True)
+    total_quantity = models.PositiveIntegerField()
+    sold_count = models.PositiveIntegerField(default=0)
+    is_available = models.BooleanField(default=True)
+    display_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['display_order', 'id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['event', 'name'],
+                name='unique_ticket_name_per_event',
+            )
+        ]
+
+    @property
+    def remaining_seats(self):
+        return max(0, self.total_quantity - self.sold_count)
+
+    def __str__(self):
+        return f'{self.event.title} - {self.name} ({self.remaining_seats}/{self.total_quantity})'

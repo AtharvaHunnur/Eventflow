@@ -58,21 +58,21 @@ EventManagement/
 │   │   ├── serializers.py / views.py / urls.py / admin.py / tests.py
 │   │   └── migrations/0001_initial.py
 │   ├── events/
-│   │   ├── models.py             # Event, EventImage, EventPage, PageSection models
+│   │   ├── models.py             # Event, EventImage, EventPage, PageSection, EventReport models
 │   │   ├── services.py           # Default EventPage & PageSection initializer (ensure_default_event_page)
-│   │   ├── serializers.py        # Event, EventImage, EventPage (theme validation) & PageSection serializers
-│   │   ├── views.py              # Event CRUD, gallery, status actions, builder page/section/reorder/upload views
-│   │   ├── urls.py               # /api/events/* routes including /page/, /sections/, /builder-upload/
+│   │   ├── serializers.py        # Event, EventImage, EventPage, PageSection, PublicEventSerializer, EventReportSerializer
+│   │   ├── views.py              # Event CRUD, gallery, status, builder & public event/report views
+│   │   ├── urls.py / public_urls.py # /api/events/* and /api/public/events/*
 │   │   ├── admin.py / tests.py
-│   │   └── migrations/0001_initial.py, 0002_eventpage_pagesection.py
+│   │   └── migrations/0001..0003
 │   ├── registrations/
-│   │   ├── models.py             # RegistrationField model (10 field types, validation_rules, unique field_key per event)
-│   │   ├── services.py           # 11-field predefined catalog, starter seeding & validate_dynamic_answers()
-│   │   ├── serializers.py        # RegistrationFieldSerializer (options, regex, length/range validation)
-│   │   ├── views.py              # RegistrationField CRUD, catalog & reorder APIViews
-│   │   ├── urls.py               # /api/events/{id}/fields/* routes
+│   │   ├── models.py             # RegistrationField & TicketCategory models
+│   │   ├── services.py           # Predefined catalog, default ticket seeding, dynamic validation & compute_event_availability()
+│   │   ├── serializers.py        # RegistrationFieldSerializer & TicketCategorySerializer
+│   │   ├── views.py              # Field CRUD/reorder & TicketCategory CRUD APIViews
+│   │   ├── urls.py               # /api/events/{id}/fields/* and /api/events/{id}/tickets/*
 │   │   ├── admin.py / tests.py
-│   │   └── migrations/0001_initial.py
+│   │   └── migrations/0001..0002
 │   └── dashboard/
 │       ├── views.py              # OrganizationDashboardView (real ORM stats, upcoming/past events, recent registrations)
 │       ├── urls.py               # /api/dashboard/
@@ -86,7 +86,7 @@ EventManagement/
         ├── App.jsx               # BrowserRouter with Public, Auth, Protected Organization & Event routes, 404
         ├── index.css
         ├── utils/                # tokenStorage.js, errorUtils.js
-        ├── services/             # api.js, authService.js, eventService.js, builderService.js, formBuilderService.js, dashboardService.js
+        ├── services/             # api.js, authService.js, eventService.js, builderService.js, formBuilderService.js, ticketService.js, publicService.js, dashboardService.js
         ├── context/              # AuthContext.jsx, ToastContext.jsx
         ├── routes/               # ProtectedRoute.jsx
         ├── layouts/              # AuthLayout.jsx, OrganizationLayout.jsx, EventWorkspaceLayout.jsx, PublicLayout.jsx
@@ -97,7 +97,7 @@ EventManagement/
         │   ├── builder/          # SortableSectionList.jsx (dnd-kit + up/down), SectionEditorPanel.jsx, ThemeCustomizer.jsx
         │   ├── formBuilder/      # DynamicFormRenderer.jsx, FieldEditorPanel.jsx
         │   └── templates/        # LandingPageRenderer.jsx, TemplateModernConference.jsx, TemplateMinimalProfessional.jsx
-        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage, ProfilePage, EventListPage, CreateEventPage, EditEventPage, EventDetailPage, LandingPageBuilderPage, FormBuilderPage, NotFoundPage
+        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage, ProfilePage, EventListPage, CreateEventPage, EditEventPage, EventDetailPage, LandingPageBuilderPage, FormBuilderPage, TicketManagementPage, PublicEventPage, NotFoundPage
 ```
 
 ---
@@ -120,10 +120,10 @@ EventManagement/
 | `/events/:id/edit` | `EditEventPage` | Organization | JWT (`organization`) | Event Workspace → 6-Step `EventWizard` (Edit mode) → `/events/:id` | Implemented (Phase 3) |
 | `/events/:id/builder` | `LandingPageBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Visual Landing Page Builder (`dnd-kit`, 9 sections, 2 templates, live Desktop/Mobile preview) | Implemented (Phase 4) |
 | `/events/:id/form-builder` | `FormBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Dynamic Form Builder (11 presets, 10 types, dnd-kit + live validation preview) | Implemented (Phase 5) |
-| `/events/:id/tickets` | `TicketManagementPage` | Organization | JWT (`organization`) | Event Tabs → Ticket Categories & Capacity Settings | Planned (Phase 6) |
+| `/events/:id/tickets` | `TicketManagementPage` | Organization | JWT (`organization`) | Event Tabs → Ticket Categories, Capacity Limits & Registration Window | Implemented (Phase 6) |
 | `/events/:id/participants` | `ParticipantsPage` | Organization | JWT (`organization`) | Event Tabs → Participant Search, Filter & CSV Export | Planned (Phase 8) |
 | `/events/:id/analytics` | `EventAnalyticsPage` | Organization | JWT (`organization`) | Event Tabs → Recharts Trends & Category Breakdown | Planned (Phase 8) |
-| `/event/:slug` | `PublicEventPage` | Public | None | Public Share URL → Dynamic Template + Dynamic Registration | Planned (Phase 6–7) |
+| `/event/:slug` | `PublicEventPage` | Public | None | Public Share URL → Dynamic Template, Seat Availability, Ticket Picker & Dynamic Form | Implemented (Phase 6; submit wired in Phase 7) |
 | `/event/:slug/confirmation/:registrationId` | `RegistrationConfirmationPage` | Public | None | Registration Submit → Confirmation & Downloadable QR Ticket | Planned (Phase 7) |
 | `/verify/:verificationToken` | `VerifyRegistrationPage` | Public | None | QR Scan URL → Safe Ticket Verification Status | Planned (Phase 7) |
 | `/admin/login` | `AdminLoginPage` | Public | None | Direct URL → Admin Login → `/admin` | Planned (Phase 9) |
@@ -172,10 +172,12 @@ EventManagement/
 | `GET` | `/api/events/{id}/fields/catalog/` | `IsOrganizationUser`, `IsOrganizationOwner` | Retrieve all 11 predefined field presets | `FormBuilderPage` |
 | `PATCH` / `DELETE` | `/api/events/{id}/fields/{field_id}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Update field label, options, rules or delete field | `FieldEditorPanel` |
 | `POST` | `/api/events/{id}/fields/reorder/` | `IsOrganizationUser`, `IsOrganizationOwner` | Persist ordered registration field IDs atomically | `FormBuilderPage` |
+| `GET` / `POST` | `/api/events/{id}/tickets/` | `IsOrganizationUser`, `IsOrganizationOwner` | List (auto-seeds `General Pass`) or create free ticket category | `TicketManagementPage` |
+| `PATCH` / `DELETE` | `/api/events/{id}/tickets/{ticket_id}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Update quantity/availability or delete unused category | `TicketManagementPage` |
+| `GET` | `/api/public/events/{slug}/` | AllowAny | Fetch published event landing page, visible sections, fields, tickets & availability | `PublicEventPage` |
+| `POST` | `/api/public/events/{slug}/report/` | AllowAny | Submit moderation report on a published event | `PublicEventPage` |
 
-### Planned Endpoints (Phases 6–9)
-- **Tickets (`registrations`)**: `GET/POST /api/events/{id}/tickets/`, `PATCH/DELETE /api/events/{id}/tickets/{ticket_id}/`
-- **Public (`events` & `registrations`)**: `GET /api/public/events/{slug}/`, `POST /api/public/events/{slug}/register/`, `GET /api/public/registrations/{verification_token}/verify/`, `GET /api/public/registrations/{verification_token}/ticket-qr/`, `POST /api/public/events/{slug}/report/`
+### Planned Endpoints (Phases 7–9)
 - **Participants & Analytics (`registrations` & `dashboard`)**: `GET /api/events/{id}/registrations/`, `GET /api/events/{id}/registrations/{registration_id}/`, `GET /api/events/{id}/export/`, `GET /api/events/{id}/stats/`
 - **Platform Admin (`dashboard`)**: `GET /api/admin/overview/`, `GET /api/admin/organizations/`, `PATCH /api/admin/organizations/{id}/`, `GET /api/admin/events/`, `PATCH /api/admin/events/{id}/`
 
@@ -335,8 +337,7 @@ erDiagram
 - [x] **Phase 3: Organization dashboard, 6-step event wizard, event CRUD & multi-image gallery** *(Completed)*
 - [x] **Phase 4: Visual landing page builder, dnd-kit + up/down reordering, 9 section types & 2 templates** *(Completed)*
 - [x] **Phase 5: Dynamic registration form builder (11 presets, 10 field types, validation rules & live preview)** *(Completed)*
-- [ ] Ticket categories & concurrency-safe capacity
-- [ ] Publishing & public event URLs
+- [x] **Phase 6: Ticket categories, capacity windows, publishing & public event pages** *(Completed)*
 - [ ] Participant registration, confirmation email & QR tickets
 - [ ] Event management dashboard, analytics charts & CSV export
 - [ ] Platform admin panel
@@ -402,9 +403,18 @@ npm run dev
   - `FormBuilderTests`: starter field seeding, 11-field catalog, dropdown option validation, CRUD/reordering, `validate_dynamic_answers` enforcement (required, email, phone, range, radio, PDF upload, unconfigured field rejection), and cross-organization isolation (`403`).
 - **Frontend (`npm run build` in `frontend/`):** Built cleanly in `4.06s` (`dist/assets/index-n36XjEKs.js` `433.48 kB`).
 
+### Phase 6 Verified Tests
+- **Backend (`backend\venv\Scripts\python.exe backend\manage.py test config accounts organizations events dashboard registrations`):** `Ran 21 tests in 14.348s — OK`:
+  - `TicketAndPublicEventTests`: draft event hidden on `/api/public/events/{slug}/` (`404`), ticket CRUD & duplicate name rejection, published public payload verification, future registration window blocking, and public event report submission.
+- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `6.32s` (`dist/assets/index-Dr_kfs85.js` `447.53 kB`).
+
 ---
 
 ## L. Development Changelog
+
+### v0.6.0 — Phase 6: Ticket Categories & Public Event Pages (2026-12-10)
+- **Backend:** Added `registrations.TicketCategory` & `events.EventReport` + migrations, `compute_event_availability()`, ticket CRUD endpoints, `PublicEventDetailView`, and `PublicEventReportView`.
+- **Frontend:** Built `ticketService.js`, `publicService.js`, `TicketManagementPage`, and `PublicEventPage` rendering the event's dynamic template, live seat counts, and dynamic form schema.
 
 ### v0.5.0 — Phase 5: Dynamic Registration Form Builder (2026-12-10)
 - **Backend:** Added `registrations.RegistrationField` + migration `0001`, 11-preset catalog, `validate_dynamic_answers()`, field CRUD/catalog/reorder endpoints, and automated tests.

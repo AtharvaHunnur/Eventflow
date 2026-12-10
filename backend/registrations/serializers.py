@@ -4,7 +4,51 @@ import uuid
 from django.utils.text import slugify
 from rest_framework import serializers
 
-from .models import RegistrationField
+from .models import RegistrationField, TicketCategory
+
+
+class TicketCategorySerializer(serializers.ModelSerializer):
+    """Serializer for TicketCategory management and public seat display."""
+
+    remaining_seats = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = TicketCategory
+        fields = [
+            'id',
+            'name',
+            'description',
+            'total_quantity',
+            'sold_count',
+            'remaining_seats',
+            'is_available',
+            'display_order',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'sold_count', 'remaining_seats', 'created_at', 'updated_at']
+
+    def validate_name(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError('Ticket category name cannot be empty.')
+        event = self.context.get('event')
+        if event is not None:
+            qs = TicketCategory.objects.filter(event=event, name__iexact=cleaned)
+            if self.instance:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError('A ticket category with this name already exists.')
+        return cleaned
+
+    def validate_total_quantity(self, value):
+        if value < 1:
+            raise serializers.ValidationError('Total quantity must be at least 1.')
+        if self.instance and value < self.instance.sold_count:
+            raise serializers.ValidationError(
+                f'Quantity cannot be lower than already issued tickets ({self.instance.sold_count}).'
+            )
+        return value
 
 
 class RegistrationFieldSerializer(serializers.ModelSerializer):

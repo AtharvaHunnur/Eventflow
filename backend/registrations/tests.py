@@ -193,3 +193,90 @@ class FormBuilderTests(APITestCase):
         self.assertEqual(cleaned['email'], 'sam@example.com')
         self.assertEqual(cleaned['age'], 22)
         self.assertEqual(cleaned['resume'], 'resume.pdf')
+
+
+class TicketAndPublicEventTests(APITestCase):
+    def setUp(self):
+        res = self.client.post(
+            '/api/auth/signup/',
+            {
+                'organization_name': 'Ticket Org',
+                'email': 'tickets@events.org',
+                'phone': '+91 9000077777',
+                'password': 'TicketPassword#2027',
+            },
+            format='json',
+        )
+        self.token = res.json()['tokens']['access']
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token}')
+        ev = self.client.post(
+            '/api/events/',
+            {
+                'title': 'Cloud Summit 2027',
+                'description': 'Cloud architecture conference.',
+                'category': 'conference',
+                'event_date': (timezone.localdate() + timedelta(days=30)).isoformat(),
+                'start_time': '09:00:00',
+                'end_time': '17:00:00',
+                'mode': 'offline',
+                'venue_name': 'Cloud Arena',
+                'organizer_name': 'Asha',
+                'organizer_email': 'asha@events.org',
+                'organizer_phone': '+91 9000077777',
+                'max_capacity': 150,
+            },
+            format='json',
+        ).json()
+        self.event_id = ev['id']
+        self.slug = ev['slug']
+
+    def test_ticket_crud_and_public_access_rules(self):
+        # Draft event must NOT be accessible publicly
+        anon_client = self.client.__class__()
+        self.assertEqual(anon_client.get(f'/api/public/events/{self.slug}/').status_code, 404)
+
+        # Starter General Pass exists + create VIP Pass
+        tickets = self.client.get(f'/api/events/{self.event_id}/tickets/').json()
+        self.assertEqual(len(tickets), 1)
+
+        vip = self.client.post(
+            f'/api/events/{self.event_id}/tickets/',
+            {'name': 'VIP Pass', 'description': 'Front row seating', 'total_quantity': 25},
+            format='json',
+        )
+        self.assertEqual(vip.status_code, 201)
+
+        # Duplicate ticket name rejected
+        dup = self.client.post(
+            f'/api/events/{self.event_id}/tickets/',
+            {'name': 'vip pass', 'total_quantity': 10},
+            format='json',
+        )
+        self.assertEqual(dup.status_code, 400)
+
+        # Publish event -> now public endpoint returns event, page, sections, fields, tickets & availability
+        self.client.post(f'/api/events/{self.event_id}/publish/')
+        pub_res = anon_client.get(f'/api/public/events/{self.slug}/')
+        self.assertEqual(pub_res.status_code, 200)
+        data = pub_res.json()
+        self.assertEqual(data['event']['slug'], self.slug)
+        self.assertTrue(data['availability']['can_register'])
+        self.assertEqual(len(data['ticket_categories']), 2)
+
+        # Registration window in future blocks registration
+        self.client.patch(
+            f'/api/events/{self.event_id}/',
+            {'registration_start': (timezone.now() + timedelta(days=2)).isoformat()},
+            format='json',
+        )
+        pub_future = anon_client.get(f'/api/public/events/{self.slug}/').json()
+        self.assertFalse(pub_future['availability']['can_register'])
+
+        # Report event publicly
+        rep = anon_client.post(
+            f'/api/public/events/{self.slug}/report/',
+            {'reporter_email': 'visitor@example.com', 'reason': 'Spam test', 'details': 'Check'},
+            format='json',
+        )
+        self.assertEqual(rep.status_code, 201)
+

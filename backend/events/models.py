@@ -184,3 +184,30 @@ class PageSection(models.Model):
         return f'{self.event.title} - {self.section_type} ({self.display_order})'
 
 
+class EventReport(models.Model):
+    """Visitor-submitted moderation report for a published event."""
+
+    class ReportStatus(models.TextChoices):
+        OPEN = 'open', 'Open'
+        REVIEWED = 'reviewed', 'Reviewed'
+        DISMISSED = 'dismissed', 'Dismissed'
+
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.CASCADE,
+        related_name='reports',
+    )
+    reporter_email = models.EmailField(max_length=254, blank=True)
+    reason = models.CharField(max_length=255)
+    details = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=ReportStatus.choices, default=ReportStatus.OPEN)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Report on {self.event.title}: {self.reason}'
+
+

@@ -5,8 +5,10 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 
+from django.utils import timezone
+
 from config.validators import validate_document_file
-from .models import RegistrationField
+from .models import RegistrationField, TicketCategory
 
 PREDEFINED_FIELD_CATALOG = [
     {
@@ -135,6 +137,89 @@ def ensure_default_registration_fields(event):
             display_order=idx,
             **item,
         )
+
+
+@transaction.atomic
+def ensure_default_ticket_category(event):
+    """Initialize a default General Pass ticket category if none exist."""
+    if not event.ticket_categories.exists():
+        TicketCategory.objects.create(
+            event=event,
+            name='General Pass',
+            description='Complimentary general admission ticket.',
+            total_quantity=event.max_capacity,
+            is_available=True,
+            display_order=0,
+        )
+
+
+def compute_event_availability(event):
+    """Evaluate registration eligibility and remaining capacity for an Event."""
+    now = timezone.now()
+    tickets = list(event.ticket_categories.all())
+    total_registered = sum(t.sold_count for t in tickets)
+    if hasattr(event, 'registrations'):
+        total_registered = max(
+            total_registered,
+            event.registrations.filter(status='confirmed').count(),
+        )
+    overall_remaining = max(0, event.max_capacity - total_registered)
+
+    if event.status != 'published' or not event.organization.is_active:
+        return {
+            'can_register': False,
+            'reason': 'This event is not currently published.',
+            'overall_remaining': overall_remaining,
+            'total_registered': total_registered,
+        }
+
+    if not event.registrations_open:
+        return {
+            'can_register': False,
+            'reason': 'Registrations have been closed by the organizer.',
+            'overall_remaining': overall_remaining,
+            'total_registered': total_registered,
+        }
+
+    if event.registration_start and now < event.registration_start:
+        return {
+            'can_register': False,
+            'reason': 'Registrations have not opened yet.',
+            'overall_remaining': overall_remaining,
+            'total_registered': total_registered,
+        }
+
+    if event.registration_end and now > event.registration_end:
+        return {
+            'can_register': False,
+            'reason': 'Registration deadline has passed.',
+            'overall_remaining': overall_remaining,
+            'total_registered': total_registered,
+        }
+
+    if overall_remaining <= 0:
+        return {
+            'can_register': False,
+            'reason': 'This event has reached maximum capacity.',
+            'overall_remaining': 0,
+            'total_registered': total_registered,
+        }
+
+    any_ticket_open = any(t.is_available and t.remaining_seats > 0 for t in tickets)
+    if not any_ticket_open:
+        return {
+            'can_register': False,
+            'reason': 'All ticket categories are currently sold out or unavailable.',
+            'overall_remaining': overall_remaining,
+            'total_registered': total_registered,
+        }
+
+    return {
+        'can_register': True,
+        'reason': '',
+        'overall_remaining': overall_remaining,
+        'total_registered': total_registered,
+    }
 
 
 def validate_dynamic_answers(fields, raw_answers, uploaded_files=None):

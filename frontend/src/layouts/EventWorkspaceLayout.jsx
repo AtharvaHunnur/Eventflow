@@ -26,6 +26,7 @@ export default function EventWorkspaceLayout({
     { to: `/events/${event.id}`, label: 'Overview', end: true },
     { to: `/events/${event.id}/builder`, label: 'Landing Page' },
     { to: `/events/${event.id}/form-builder`, label: 'Form Builder' },
+    { to: `/events/${event.id}/tickets`, label: 'Tickets' },
     { to: `/events/${event.id}/edit`, label: 'Edit Details' },
   ];
 

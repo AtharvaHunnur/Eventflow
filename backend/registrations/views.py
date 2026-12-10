@@ -7,9 +7,13 @@ from rest_framework.views import APIView
 
 from accounts.permissions import IsOrganizationOwner, IsOrganizationUser
 from events.models import Event
-from .models import RegistrationField
-from .serializers import RegistrationFieldSerializer
-from .services import PREDEFINED_FIELD_CATALOG, ensure_default_registration_fields
+from .models import RegistrationField, TicketCategory
+from .serializers import RegistrationFieldSerializer, TicketCategorySerializer
+from .services import (
+    PREDEFINED_FIELD_CATALOG,
+    ensure_default_registration_fields,
+    ensure_default_ticket_category,
+)
 
 
 def get_owned_event(view, request, pk):
@@ -110,3 +114,51 @@ class RegistrationFieldReorderView(APIView):
                 field.save(update_fields=['display_order'])
 
         return Response(RegistrationFieldSerializer(event.registration_fields.all(), many=True).data)
+
+
+class TicketCategoryListCreateView(APIView):
+    """GET / POST /api/events/{id}/tickets/."""
+
+    permission_classes = [IsOrganizationUser, IsOrganizationOwner]
+
+    def get(self, request, pk):
+        event = get_owned_event(self, request, pk)
+        ensure_default_ticket_category(event)
+        return Response(TicketCategorySerializer(event.ticket_categories.all(), many=True).data)
+
+    def post(self, request, pk):
+        event = get_owned_event(self, request, pk)
+        serializer = TicketCategorySerializer(data=request.data, context={'event': event})
+        serializer.is_valid(raise_exception=True)
+        ticket = serializer.save(event=event, display_order=event.ticket_categories.count())
+        return Response(TicketCategorySerializer(ticket).data, status=status.HTTP_201_CREATED)
+
+
+class TicketCategoryDetailView(APIView):
+    """PATCH / DELETE /api/events/{id}/tickets/{ticket_id}/."""
+
+    permission_classes = [IsOrganizationUser, IsOrganizationOwner]
+
+    def patch(self, request, pk, ticket_id):
+        event = get_owned_event(self, request, pk)
+        ticket = get_object_or_404(TicketCategory, pk=ticket_id, event=event)
+        serializer = TicketCategorySerializer(
+            ticket,
+            data=request.data,
+            partial=True,
+            context={'event': event},
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    def delete(self, request, pk, ticket_id):
+        event = get_owned_event(self, request, pk)
+        ticket = get_object_or_404(TicketCategory, pk=ticket_id, event=event)
+        if ticket.sold_count > 0 or (hasattr(ticket, 'registrations') and ticket.registrations.exists()):
+            return Response(
+                {'detail': 'Cannot delete a ticket category that already has registrations.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        ticket.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

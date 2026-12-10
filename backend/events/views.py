@@ -7,6 +7,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -16,8 +17,10 @@ from .models import Event, EventImage, PageSection
 from .serializers import (
     EventImageSerializer,
     EventPageSerializer,
+    EventReportSerializer,
     EventSerializer,
     PageSectionSerializer,
+    PublicEventSerializer,
 )
 from .services import default_section_content, ensure_default_event_page
 
@@ -51,13 +54,17 @@ class EventListCreateView(APIView):
         return Response(serializer.data)
 
     def post(self, request):
-        from registrations.services import ensure_default_registration_fields
+        from registrations.services import (
+            ensure_default_registration_fields,
+            ensure_default_ticket_category,
+        )
 
         serializer = EventSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         event = serializer.save(organization=request.user.organization)
         ensure_default_event_page(event)
         ensure_default_registration_fields(event)
+        ensure_default_ticket_category(event)
         return Response(
             EventSerializer(event, context={'request': request}).data,
             status=status.HTTP_201_CREATED,
@@ -346,4 +353,55 @@ class BuilderImageUploadView(APIView):
         if file_url.startswith('/'):
             file_url = request.build_absolute_uri(file_url)
         return Response({'url': file_url}, status=status.HTTP_201_CREATED)
+
+
+class PublicEventDetailView(APIView):
+    """GET /api/public/events/{slug}/ — Public landing page, tickets & dynamic form schema."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request, slug):
+        from registrations.serializers import RegistrationFieldSerializer, TicketCategorySerializer
+        from registrations.services import (
+            compute_event_availability,
+            ensure_default_registration_fields,
+            ensure_default_ticket_category,
+        )
+
+        event = get_object_or_404(
+            Event.objects.select_related('organization').prefetch_related('gallery_images'),
+            slug=slug,
+            status=Event.Status.PUBLISHED,
+            organization__is_active=True,
+        )
+        page = ensure_default_event_page(event)
+        ensure_default_registration_fields(event)
+        ensure_default_ticket_category(event)
+
+        visible_sections = event.sections.filter(is_visible=True)
+        fields = event.registration_fields.all()
+        tickets = event.ticket_categories.all()
+        availability = compute_event_availability(event)
+
+        return Response({
+            'event': PublicEventSerializer(event, context={'request': request}).data,
+            'page': EventPageSerializer(page).data,
+            'sections': PageSectionSerializer(visible_sections, many=True).data,
+            'registration_fields': RegistrationFieldSerializer(fields, many=True).data,
+            'ticket_categories': TicketCategorySerializer(tickets, many=True).data,
+            'availability': availability,
+        })
+
+
+class PublicEventReportView(APIView):
+    """POST /api/public/events/{slug}/report/ — Report an event for admin moderation."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request, slug):
+        event = get_object_or_404(Event, slug=slug, status=Event.Status.PUBLISHED)
+        serializer = EventReportSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        report = serializer.save(event=event)
+        return Response(EventReportSerializer(report).data, status=status.HTTP_201_CREATED)
 

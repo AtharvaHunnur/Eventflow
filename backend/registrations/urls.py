@@ -4,6 +4,8 @@ from .views import (
     RegistrationFieldDetailView,
     RegistrationFieldListCreateView,
     RegistrationFieldReorderView,
+    TicketCategoryDetailView,
+    TicketCategoryListCreateView,
 )
 
 urlpatterns = [
@@ -22,5 +24,11 @@ urlpatterns = [
         'events/<int:pk>/fields/<int:field_id>/',
         RegistrationFieldDetailView.as_view(),
         name='event-field-detail',
+    ),
+    path('events/<int:pk>/tickets/', TicketCategoryListCreateView.as_view(), name='event-tickets'),
+    path(
+        'events/<int:pk>/tickets/<int:ticket_id>/',
+        TicketCategoryDetailView.as_view(),
+        name='event-ticket-detail',
     ),
 ]

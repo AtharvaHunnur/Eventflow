@@ -15,6 +15,8 @@ import EditEventPage from './pages/EditEventPage';
 import EventDetailPage from './pages/EventDetailPage';
 import LandingPageBuilderPage from './pages/LandingPageBuilderPage';
 import FormBuilderPage from './pages/FormBuilderPage';
+import TicketManagementPage from './pages/TicketManagementPage';
+import PublicEventPage from './pages/PublicEventPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 export default function App() {
@@ -27,6 +29,7 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
             </Route>
 
+            <Route path="/event/:slug" element={<PublicEventPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
 
@@ -39,6 +42,7 @@ export default function App() {
                 <Route path="/events/:id" element={<EventDetailPage />} />
                 <Route path="/events/:id/builder" element={<LandingPageBuilderPage />} />
                 <Route path="/events/:id/form-builder" element={<FormBuilderPage />} />
+                <Route path="/events/:id/tickets" element={<TicketManagementPage />} />
                 <Route path="/events/:id/edit" element={<EditEventPage />} />
               </Route>
             </Route>

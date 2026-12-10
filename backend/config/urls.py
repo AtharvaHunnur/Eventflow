@@ -30,6 +30,7 @@ urlpatterns = [
     path('api/organization/', include('organizations.urls')),
     path('api/events/', include('events.urls')),
     path('api/dashboard/', include('dashboard.urls')),
+    path('api/public/', include('events.public_urls')),
     path('api/', include('registrations.urls')),
 ]
 
