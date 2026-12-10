@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Flag, Ticket, Users } from 'lucide-react';
 import LandingPageRenderer from '../components/templates/LandingPageRenderer';
 import DynamicFormRenderer from '../components/formBuilder/DynamicFormRenderer';
@@ -15,12 +15,16 @@ import { parseApiError } from '../utils/errorUtils';
 
 export default function PublicEventPage() {
   const { slug } = useParams();
+  const navigate = useNavigate();
   const toast = useToast();
 
   const [payload, setPayload] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [selectedTicketId, setSelectedTicketId] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [formServerErrors, setFormServerErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
 
   const [reportOpen, setReportOpen] = useState(false);
   const [reportForm, setReportForm] = useState({ reporter_email: '', reason: '', details: '' });
@@ -158,12 +162,45 @@ export default function PublicEventPage() {
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                 <span>2. Complete Participant Information ({selectedTicket.name})</span>
               </div>
+              {submitError && (
+                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700">
+                  {submitError}
+                </div>
+              )}
               <DynamicFormRenderer
                 fields={registration_fields}
                 submitLabel="Complete Registration"
+                submitting={submitting}
+                serverErrors={formServerErrors}
                 primaryColor={primaryColor}
-                onSubmit={() => {
-                  toast.info('Registration submission connects in Phase 7.');
+                onSubmit={async ({ answers, files }) => {
+                  setSubmitting(true);
+                  setFormServerErrors({});
+                  setSubmitError('');
+                  try {
+                    const registration = await publicService.registerForEvent(slug, {
+                      ticketCategoryId: selectedTicketId,
+                      answers,
+                      files,
+                    });
+                    toast.success('Registration confirmed!');
+                    navigate(`/event/${slug}/confirmation/${registration.verification_token}`, {
+                      state: { registration },
+                    });
+                  } catch (err) {
+                    const data = err?.response?.data;
+                    if (data?.errors) {
+                      setFormServerErrors(data.errors);
+                      toast.error('Please review the highlighted fields.');
+                    } else {
+                      const msg = parseApiError(err, 'Unable to complete registration.').message;
+                      setSubmitError(msg);
+                      toast.error(msg);
+                    }
+                    loadPublicEvent();
+                  } finally {
+                    setSubmitting(false);
+                  }
                 }}
               />
             </div>

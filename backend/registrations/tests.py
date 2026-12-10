@@ -1,6 +1,12 @@
 """Tests for dynamic registration form builder and server-side validation."""
+import json
+import shutil
+import tempfile
 from datetime import timedelta
+from unittest.mock import patch
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -279,4 +285,183 @@ class TicketAndPublicEventTests(APITestCase):
             format='json',
         )
         self.assertEqual(rep.status_code, 201)
+
+
+class PublicRegistrationEmailAndQrTests(APITestCase):
+    def setUp(self):
+        self.temp_media = tempfile.mkdtemp()
+        self.addCleanup(lambda: shutil.rmtree(self.temp_media, ignore_errors=True))
+
+        res = self.client.post(
+            '/api/auth/signup/',
+            {
+                'organization_name': 'Summit Org',
+                'email': 'summit@events.org',
+                'phone': '+91 9000088888',
+                'password': 'SummitPassword#2027',
+            },
+            format='json',
+        )
+        self.token = res.json()['tokens']['access']
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token}')
+
+        ev = self.client.post(
+            '/api/events/',
+            {
+                'title': 'AI Builders Conf',
+                'description': 'Hands-on AI summit.',
+                'category': 'conference',
+                'event_date': (timezone.localdate() + timedelta(days=14)).isoformat(),
+                'start_time': '09:30:00',
+                'end_time': '17:30:00',
+                'mode': 'offline',
+                'venue_name': 'AI Hall',
+                'organizer_name': 'Rohan',
+                'organizer_email': 'rohan@events.org',
+                'organizer_phone': '+91 9000088888',
+                'max_capacity': 2,
+            },
+            format='json',
+        ).json()
+        self.event_id = ev['id']
+        self.slug = ev['slug']
+
+        # Add a custom file field
+        self.client.post(
+            f'/api/events/{self.event_id}/fields/',
+            {'field_key': 'id_proof', 'label': 'ID Card', 'field_type': 'file', 'is_required': False},
+            format='json',
+        )
+
+        # Default General Pass has capacity 2; add VIP Pass with capacity 1
+        tickets = self.client.get(f'/api/events/{self.event_id}/tickets/').json()
+        self.general_ticket_id = tickets[0]['id']
+        vip = self.client.post(
+            f'/api/events/{self.event_id}/tickets/',
+            {'name': 'VIP Pass', 'total_quantity': 1},
+            format='json',
+        ).json()
+        self.vip_ticket_id = vip['id']
+
+        self.client.post(f'/api/events/{self.event_id}/publish/')
+        self.anon = self.client.__class__()
+
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+    def test_valid_registration_email_qr_ticket_and_verify(self):
+        with override_settings(MEDIA_ROOT=self.temp_media):
+            pdf = SimpleUploadedFile('id.pdf', b'%PDF-1.4 id', content_type='application/pdf')
+            res = self.anon.post(
+                f'/api/public/events/{self.slug}/register/',
+                {
+                    'ticket_category_id': str(self.vip_ticket_id),
+                    'answers': json.dumps({
+                        'full_name': 'Neha Verma',
+                        'email': 'neha@example.com',
+                        'phone': '+91 9876543210',
+                    }),
+                    'file_id_proof': pdf,
+                },
+                format='multipart',
+            )
+            self.assertEqual(res.status_code, 201)
+            data = res.json()
+            self.assertTrue(data['registration_id'].startswith('EVT-'))
+            self.assertEqual(data['ticket_category_name'], 'VIP Pass')
+            self.assertTrue(data['confirmation_email_sent'])
+            self.assertEqual(len(mail.outbox), 1)
+            self.assertIn(data['registration_id'], mail.outbox[0].body)
+
+            # Verify endpoint exposes safe info only (no email/answers)
+            ver = self.anon.get(f"/api/public/registrations/{data['verification_token']}/verify/")
+            self.assertEqual(ver.status_code, 200)
+            self.assertNotIn('participant_email', ver.json())
+            self.assertNotIn('answers', ver.json())
+
+            # QR & Ticket Card PNG endpoints return valid image/png
+            qr_res = self.anon.get(f"/api/public/registrations/{data['verification_token']}/ticket-qr/")
+            self.assertEqual(qr_res.status_code, 200)
+            self.assertEqual(qr_res['Content-Type'], 'image/png')
+
+            card_res = self.anon.get(
+                f"/api/public/registrations/{data['verification_token']}/ticket-card/"
+            )
+            self.assertEqual(card_res.status_code, 200)
+            self.assertEqual(card_res['Content-Type'], 'image/png')
+
+            # Duplicate email registration blocked (409)
+            dup_res = self.anon.post(
+                f'/api/public/events/{self.slug}/register/',
+                {
+                    'ticket_category_id': self.general_ticket_id,
+                    'answers': {
+                        'full_name': 'Neha Verma',
+                        'email': 'NEHA@example.com',
+                        'phone': '+91 9876543210',
+                    },
+                },
+                format='json',
+            )
+            self.assertEqual(dup_res.status_code, 409)
+
+            # VIP Pass (qty 1) is now sold out
+            sold_out_vip = self.anon.post(
+                f'/api/public/events/{self.slug}/register/',
+                {
+                    'ticket_category_id': self.vip_ticket_id,
+                    'answers': {
+                        'full_name': 'Second Person',
+                        'email': 'second@example.com',
+                        'phone': '+91 9876500001',
+                    },
+                },
+                format='json',
+            )
+            self.assertEqual(sold_out_vip.status_code, 409)
+
+            # Second overall seat via General Pass succeeds -> fills event max_capacity=2
+            second_ok = self.anon.post(
+                f'/api/public/events/{self.slug}/register/',
+                {
+                    'ticket_category_id': self.general_ticket_id,
+                    'answers': {
+                        'full_name': 'Second Person',
+                        'email': 'second@example.com',
+                        'phone': '+91 9876500001',
+                    },
+                },
+                format='json',
+            )
+            self.assertEqual(second_ok.status_code, 201)
+
+            # Third overall registration blocked because event max_capacity=2 is reached
+            third_blocked = self.anon.post(
+                f'/api/public/events/{self.slug}/register/',
+                {
+                    'ticket_category_id': self.general_ticket_id,
+                    'answers': {
+                        'full_name': 'Third Person',
+                        'email': 'third@example.com',
+                        'phone': '+91 9876500002',
+                    },
+                },
+                format='json',
+            )
+            self.assertEqual(third_blocked.status_code, 409)
+
+    @patch('registrations.services.send_mail', side_effect=RuntimeError('SMTP down'))
+    def test_registration_succeeds_gracefully_if_email_fails(self, _mock_mail):
+        res = self.anon.post(
+            f'/api/public/events/{self.slug}/register/',
+            {
+                'ticket_category_id': self.general_ticket_id,
+                'answers': {
+                    'full_name': 'Resilient User',
+                    'email': 'resilient@example.com',
+                    'phone': '+91 9876500099',
+                },
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, 201)
+        self.assertFalse(res.json()['confirmation_email_sent'])
 

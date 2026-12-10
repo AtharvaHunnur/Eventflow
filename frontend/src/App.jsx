@@ -17,6 +17,8 @@ import LandingPageBuilderPage from './pages/LandingPageBuilderPage';
 import FormBuilderPage from './pages/FormBuilderPage';
 import TicketManagementPage from './pages/TicketManagementPage';
 import PublicEventPage from './pages/PublicEventPage';
+import RegistrationConfirmationPage from './pages/RegistrationConfirmationPage';
+import VerifyRegistrationPage from './pages/VerifyRegistrationPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 export default function App() {
@@ -30,6 +32,11 @@ export default function App() {
             </Route>
 
             <Route path="/event/:slug" element={<PublicEventPage />} />
+            <Route
+              path="/event/:slug/confirmation/:verificationToken"
+              element={<RegistrationConfirmationPage />}
+            />
+            <Route path="/verify/:verificationToken" element={<VerifyRegistrationPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
 

@@ -66,13 +66,13 @@ EventManagement/
 │   │   ├── admin.py / tests.py
 │   │   └── migrations/0001..0003
 │   ├── registrations/
-│   │   ├── models.py             # RegistrationField & TicketCategory models
-│   │   ├── services.py           # Predefined catalog, default ticket seeding, dynamic validation & compute_event_availability()
-│   │   ├── serializers.py        # RegistrationFieldSerializer & TicketCategorySerializer
-│   │   ├── views.py              # Field CRUD/reorder & TicketCategory CRUD APIViews
-│   │   ├── urls.py               # /api/events/{id}/fields/* and /api/events/{id}/tickets/*
+│   │   ├── models.py             # RegistrationField, TicketCategory, Registration & RegistrationFile models
+│   │   ├── services.py           # Predefined catalog, validation, capacity checks, email sender, QR & PNG ticket pass renderer
+│   │   ├── serializers.py        # RegistrationField, TicketCategory, Registration & PublicRegistrationVerification serializers
+│   │   ├── views.py              # Field/Ticket CRUD, atomic PublicEventRegisterView, Verify, QR & Ticket Card PNG views
+│   │   ├── urls.py               # /api/events/{id}/fields/*, /tickets/*, /api/public/*
 │   │   ├── admin.py / tests.py
-│   │   └── migrations/0001..0002
+│   │   └── migrations/0001..0003
 │   └── dashboard/
 │       ├── views.py              # OrganizationDashboardView (real ORM stats, upcoming/past events, recent registrations)
 │       ├── urls.py               # /api/dashboard/
@@ -97,7 +97,7 @@ EventManagement/
         │   ├── builder/          # SortableSectionList.jsx (dnd-kit + up/down), SectionEditorPanel.jsx, ThemeCustomizer.jsx
         │   ├── formBuilder/      # DynamicFormRenderer.jsx, FieldEditorPanel.jsx
         │   └── templates/        # LandingPageRenderer.jsx, TemplateModernConference.jsx, TemplateMinimalProfessional.jsx
-        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage, ProfilePage, EventListPage, CreateEventPage, EditEventPage, EventDetailPage, LandingPageBuilderPage, FormBuilderPage, TicketManagementPage, PublicEventPage, NotFoundPage
+        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage, ProfilePage, EventListPage, CreateEventPage, EditEventPage, EventDetailPage, LandingPageBuilderPage, FormBuilderPage, TicketManagementPage, PublicEventPage, RegistrationConfirmationPage, VerifyRegistrationPage, NotFoundPage
 ```
 
 ---
@@ -123,9 +123,9 @@ EventManagement/
 | `/events/:id/tickets` | `TicketManagementPage` | Organization | JWT (`organization`) | Event Tabs → Ticket Categories, Capacity Limits & Registration Window | Implemented (Phase 6) |
 | `/events/:id/participants` | `ParticipantsPage` | Organization | JWT (`organization`) | Event Tabs → Participant Search, Filter & CSV Export | Planned (Phase 8) |
 | `/events/:id/analytics` | `EventAnalyticsPage` | Organization | JWT (`organization`) | Event Tabs → Recharts Trends & Category Breakdown | Planned (Phase 8) |
-| `/event/:slug` | `PublicEventPage` | Public | None | Public Share URL → Dynamic Template, Seat Availability, Ticket Picker & Dynamic Form | Implemented (Phase 6; submit wired in Phase 7) |
-| `/event/:slug/confirmation/:registrationId` | `RegistrationConfirmationPage` | Public | None | Registration Submit → Confirmation & Downloadable QR Ticket | Planned (Phase 7) |
-| `/verify/:verificationToken` | `VerifyRegistrationPage` | Public | None | QR Scan URL → Safe Ticket Verification Status | Planned (Phase 7) |
+| `/event/:slug` | `PublicEventPage` | Public | None | Public Share URL → Dynamic Template, Seat Availability, Ticket Picker & Registration Submission | Implemented (Phase 7) |
+| `/event/:slug/confirmation/:verificationToken` | `RegistrationConfirmationPage` | Public | None | Registration Submit → Confirmation, QR Code & Downloadable PNG Ticket | Implemented (Phase 7) |
+| `/verify/:verificationToken` | `VerifyRegistrationPage` | Public | None | QR Scan URL → Safe Ticket Verification Status (no PII exposed) | Implemented (Phase 7) |
 | `/admin/login` | `AdminLoginPage` | Public | None | Direct URL → Admin Login → `/admin` | Planned (Phase 9) |
 | `/admin` | `AdminDashboardPage` | Admin | JWT (`admin`) | Admin Login → Platform Overview | Planned (Phase 9) |
 | `/admin/organizations` | `AdminOrganizationsPage` | Admin | JWT (`admin`) | Admin Sidebar → Activate/Deactivate Organizations | Planned (Phase 9) |
@@ -176,8 +176,12 @@ EventManagement/
 | `PATCH` / `DELETE` | `/api/events/{id}/tickets/{ticket_id}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Update quantity/availability or delete unused category | `TicketManagementPage` |
 | `GET` | `/api/public/events/{slug}/` | AllowAny | Fetch published event landing page, visible sections, fields, tickets & availability | `PublicEventPage` |
 | `POST` | `/api/public/events/{slug}/report/` | AllowAny | Submit moderation report on a published event | `PublicEventPage` |
+| `POST` | `/api/public/events/{slug}/register/` | AllowAny | Atomic capacity-locked registration, dynamic validation, email & QR token | `PublicEventPage` |
+| `GET` | `/api/public/registrations/{verification_token}/verify/` | AllowAny | Safe public ticket verification status (excludes email/answers) | `VerifyRegistrationPage`, `RegistrationConfirmationPage` |
+| `GET` | `/api/public/registrations/{verification_token}/ticket-qr/` | AllowAny | Render QR code PNG pointing to verification URL | `RegistrationConfirmationPage` |
+| `GET` | `/api/public/registrations/{verification_token}/ticket-card/` | AllowAny | Downloadable PNG pass with event info, registration ID & embedded QR | `RegistrationConfirmationPage` |
 
-### Planned Endpoints (Phases 7–9)
+### Planned Endpoints (Phases 8–9)
 - **Participants & Analytics (`registrations` & `dashboard`)**: `GET /api/events/{id}/registrations/`, `GET /api/events/{id}/registrations/{registration_id}/`, `GET /api/events/{id}/export/`, `GET /api/events/{id}/stats/`
 - **Platform Admin (`dashboard`)**: `GET /api/admin/overview/`, `GET /api/admin/organizations/`, `PATCH /api/admin/organizations/{id}/`, `GET /api/admin/events/`, `PATCH /api/admin/events/{id}/`
 
@@ -338,7 +342,7 @@ erDiagram
 - [x] **Phase 4: Visual landing page builder, dnd-kit + up/down reordering, 9 section types & 2 templates** *(Completed)*
 - [x] **Phase 5: Dynamic registration form builder (11 presets, 10 field types, validation rules & live preview)** *(Completed)*
 - [x] **Phase 6: Ticket categories, capacity windows, publishing & public event pages** *(Completed)*
-- [ ] Participant registration, confirmation email & QR tickets
+- [x] **Phase 7: Participant registration, atomic capacity lock, confirmation email & downloadable QR tickets** *(Completed)*
 - [ ] Event management dashboard, analytics charts & CSV export
 - [ ] Platform admin panel
 
@@ -408,9 +412,18 @@ npm run dev
   - `TicketAndPublicEventTests`: draft event hidden on `/api/public/events/{slug}/` (`404`), ticket CRUD & duplicate name rejection, published public payload verification, future registration window blocking, and public event report submission.
 - **Frontend (`npm run build` in `frontend/`):** Built cleanly in `6.32s` (`dist/assets/index-Dr_kfs85.js` `447.53 kB`).
 
+### Phase 7 Verified Tests
+- **Backend (`backend\venv\Scripts\python.exe backend\manage.py test config accounts organizations events dashboard registrations`):** `Ran 23 tests in 15.692s — OK`:
+  - `PublicRegistrationEmailAndQrTests`: multipart registration with file upload, confirmation email delivery via Django email backend, graceful survival when SMTP raises an error, duplicate email rejection (`409`), ticket sold-out & overall `max_capacity` enforcement (`409`), safe public verification excluding email/answers, QR PNG & downloadable Ticket Card PNG endpoints.
+- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `5.11s` (`dist/assets/index-CCLn8C7g.js` `458.61 kB`).
+
 ---
 
 ## L. Development Changelog
+
+### v0.7.0 — Phase 7: Participant Registration, Email & QR Tickets (2026-12-10)
+- **Backend:** Added `registrations.Registration` & `RegistrationFile` + migration `0003`, atomic `select_for_update()` registration allocation, confirmation email sender with graceful error handling, `qrcode` + Pillow ticket pass PNG generator, and safe verification endpoint.
+- **Frontend:** Wired `PublicEventPage` submission and built `RegistrationConfirmationPage` and `VerifyRegistrationPage`.
 
 ### v0.6.0 — Phase 6: Ticket Categories & Public Event Pages (2026-12-10)
 - **Backend:** Added `registrations.TicketCategory` & `events.EventReport` + migrations, `compute_event_availability()`, ticket CRUD endpoints, `PublicEventDetailView`, and `PublicEventReportView`.

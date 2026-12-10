@@ -1,5 +1,7 @@
-"""Registration form field models."""
+"""Registration form field, ticket category, and participant registration models."""
+import uuid
 from django.db import models
+from django.db.models import Q
 from events.models import Event
 
 
@@ -81,3 +83,72 @@ class TicketCategory(models.Model):
 
     def __str__(self):
         return f'{self.event.title} - {self.name} ({self.remaining_seats}/{self.total_quantity})'
+
+
+class Registration(models.Model):
+    """Confirmed or cancelled participant registration for an Event."""
+
+    class Status(models.TextChoices):
+        CONFIRMED = 'confirmed', 'Confirmed'
+        CANCELLED = 'cancelled', 'Cancelled'
+
+    registration_id = models.CharField(max_length=32, unique=True, db_index=True)
+    verification_token = models.UUIDField(default=uuid.uuid4, unique=True, db_index=True)
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.CASCADE,
+        related_name='registrations',
+    )
+    ticket_category = models.ForeignKey(
+        TicketCategory,
+        on_delete=models.PROTECT,
+        related_name='registrations',
+    )
+    participant_name = models.CharField(max_length=200, db_index=True)
+    participant_email = models.EmailField(max_length=254, db_index=True)
+    participant_phone = models.CharField(max_length=40, blank=True, db_index=True)
+    answers = models.JSONField(default=dict)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.CONFIRMED,
+        db_index=True,
+    )
+    confirmation_email_sent = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['event', 'status']),
+            models.Index(fields=['event', 'created_at']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['event', 'participant_email'],
+                condition=Q(status='confirmed'),
+                name='unique_confirmed_email_per_event',
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.registration_id} - {self.participant_name} ({self.event.title})'
+
+
+class RegistrationFile(models.Model):
+    """Uploaded file attached to a dynamic 'file' registration field."""
+
+    registration = models.ForeignKey(
+        Registration,
+        on_delete=models.CASCADE,
+        related_name='files',
+    )
+    field_key = models.CharField(max_length=100)
+    file = models.FileField(upload_to='registrations/uploads/')
+    original_filename = models.CharField(max_length=255)
+    file_size = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.registration.registration_id} - {self.field_key}: {self.original_filename}'

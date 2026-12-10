@@ -1,14 +1,22 @@
 """Business logic for registration fields and dynamic answer validation."""
 import datetime
+import io
+import logging
 import re
+import uuid
+import qrcode
+from PIL import Image, ImageDraw, ImageFont
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import send_mail
 from django.core.validators import validate_email
 from django.db import transaction
-
 from django.utils import timezone
 
 from config.validators import validate_document_file
-from .models import RegistrationField, TicketCategory
+from .models import Registration, RegistrationField, TicketCategory
+
+logger = logging.getLogger(__name__)
 
 PREDEFINED_FIELD_CATALOG = [
     {
@@ -220,6 +228,159 @@ def compute_event_availability(event):
         'overall_remaining': overall_remaining,
         'total_registered': total_registered,
     }
+
+
+def generate_registration_code():
+    """Generate a unique human-readable registration identifier."""
+    year = timezone.localdate().year
+    for _ in range(10):
+        candidate = f'EVT-{year}-{uuid.uuid4().hex[:6].upper()}'
+        if not Registration.objects.filter(registration_id=candidate).exists():
+            return candidate
+    return f'EVT-{year}-{uuid.uuid4().hex[:10].upper()}'
+
+
+def extract_participant_identity(fields, cleaned_answers):
+    """Extract canonical participant name, email, and phone from dynamic form answers."""
+    name = (cleaned_answers.get('full_name') or cleaned_answers.get('name') or '').strip()
+    email = (cleaned_answers.get('email') or '').strip().lower()
+    phone = str(cleaned_answers.get('phone') or '').strip()
+
+    for field in fields:
+        val = cleaned_answers.get(field.field_key)
+        if not val:
+            continue
+        if not email and field.field_type == RegistrationField.FieldType.EMAIL:
+            email = str(val).strip().lower()
+        elif not phone and field.field_type == RegistrationField.FieldType.PHONE:
+            phone = str(val).strip()
+        elif not name and field.field_type == RegistrationField.FieldType.SHORT_TEXT:
+            name = str(val).strip()
+
+    if not name:
+        name = email.split('@')[0] if email else 'Participant'
+    return name[:200], email[:254], phone[:40]
+
+
+def send_registration_confirmation_email(registration):
+    """Send confirmation email safely without failing completed registrations."""
+    event = registration.event
+    verify_url = f'{settings.FRONTEND_BASE_URL}/verify/{registration.verification_token}'
+    confirmation_url = (
+        f'{settings.FRONTEND_BASE_URL}/event/{event.slug}/confirmation/{registration.verification_token}'
+    )
+    location_line = (
+        event.venue_name
+        if event.mode in ('offline', 'hybrid') and event.venue_name
+        else (event.meeting_link or 'Online Event')
+    )
+    subject = f'Registration Confirmed: {event.title} ({registration.registration_id})'
+    body = (
+        f'Hello {registration.participant_name},\n\n'
+        f'Your registration for {event.title} is confirmed!\n\n'
+        f'Registration ID: {registration.registration_id}\n'
+        f'Ticket Category: {registration.ticket_category.name}\n'
+        f'Event Date: {event.event_date} ({event.start_time.strftime("%H:%M")} - {event.end_time.strftime("%H:%M")})\n'
+        f'Location: {location_line}\n\n'
+        f'View & Download QR Ticket: {confirmation_url}\n'
+        f'Verification Link: {verify_url}\n\n'
+        f'Thank you,\n'
+        f'{event.organization.name}'
+    )
+
+    try:
+        send_mail(
+            subject=subject,
+            message=body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[registration.participant_email],
+            fail_silently=False,
+        )
+        registration.confirmation_email_sent = True
+        registration.save(update_fields=['confirmation_email_sent', 'updated_at'])
+        return True
+    except Exception as exc:
+        logger.warning(
+            'Confirmation email failed for registration %s: %s',
+            registration.registration_id,
+            exc,
+        )
+        return False
+
+
+def build_qr_png_bytes(verification_token):
+    """Generate a QR code PNG encoding only the non-PII verification URL."""
+    verify_url = f'{settings.FRONTEND_BASE_URL}/verify/{verification_token}'
+    qr = qrcode.QRCode(
+        version=1,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=8,
+        border=2,
+    )
+    qr.add_data(verify_url)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color='#0F172A', back_color='#FFFFFF').convert('RGB')
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    buf.seek(0)
+    return buf.getvalue()
+
+
+def build_ticket_card_png_bytes(registration):
+    """Render a clean downloadable PNG event ticket pass with embedded QR code."""
+    event = registration.event
+    width, height = 900, 420
+    card = Image.new('RGB', (width, height), '#FFFFFF')
+    draw = ImageDraw.Draw(card)
+
+    # Header band
+    draw.rectangle([0, 0, width, 96], fill='#0F172A')
+    draw.rectangle([0, 92, width, 96], fill='#4F46E5')
+
+    font_title = ImageFont.load_default(size=26)
+    font_sub = ImageFont.load_default(size=15)
+    font_label = ImageFont.load_default(size=13)
+    font_value = ImageFont.load_default(size=18)
+
+    draw.text((36, 22), event.title[:48], fill='#FFFFFF', font=font_title)
+    draw.text(
+        (36, 58),
+        f'Hosted by {event.organization.name}  |  OFFICIAL ENTRY PASS',
+        fill='#CBD5E1',
+        font=font_sub,
+    )
+
+    # Left metadata column
+    y = 130
+    rows = [
+        ('PARTICIPANT', registration.participant_name),
+        ('TICKET CATEGORY', f'{registration.ticket_category.name} (Free)'),
+        ('EVENT DATE & TIME', f'{event.event_date}  |  {event.start_time.strftime("%H:%M")} - {event.end_time.strftime("%H:%M")}'),
+        ('VENUE / MODE', event.venue_name or event.get_mode_display()),
+        ('REGISTRATION ID', registration.registration_id),
+    ]
+    for label, val in rows:
+        draw.text((36, y), label, fill='#64748B', font=font_label)
+        draw.text((36, y + 16), str(val)[:52], fill='#0F172A', font=font_value)
+        y += 52
+
+    # Dashed divider
+    for dot_y in range(114, height - 24, 14):
+        draw.line([(610, dot_y), (610, dot_y + 7)], fill='#CBD5E1', width=2)
+
+    # Embedded QR code on right side
+    qr_bytes = build_qr_png_bytes(registration.verification_token)
+    qr_img = Image.open(io.BytesIO(qr_bytes)).resize((220, 220))
+    card.paste(qr_img, (645, 125))
+    draw.text((668, 358), 'Scan to verify entry pass', fill='#475569', font=font_label)
+
+    # Outer border
+    draw.rectangle([0, 0, width - 1, height - 1], outline='#CBD5E1', width=2)
+
+    out = io.BytesIO()
+    card.save(out, format='PNG')
+    out.seek(0)
+    return out.getvalue()
 
 
 def validate_dynamic_answers(fields, raw_answers, uploaded_files=None):

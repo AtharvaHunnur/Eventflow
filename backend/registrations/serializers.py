@@ -4,7 +4,81 @@ import uuid
 from django.utils.text import slugify
 from rest_framework import serializers
 
-from .models import RegistrationField, TicketCategory
+from .models import Registration, RegistrationField, RegistrationFile, TicketCategory
+
+
+class RegistrationFileSerializer(serializers.ModelSerializer):
+    """Serializer for uploaded participant registration attachments."""
+
+    class Meta:
+        model = RegistrationFile
+        fields = ['id', 'field_key', 'file', 'original_filename', 'file_size', 'created_at']
+
+
+class RegistrationSerializer(serializers.ModelSerializer):
+    """Detailed registration serializer for organization participant management."""
+
+    ticket_category_name = serializers.CharField(source='ticket_category.name', read_only=True)
+    event_title = serializers.CharField(source='event.title', read_only=True)
+    event_slug = serializers.CharField(source='event.slug', read_only=True)
+    files = RegistrationFileSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Registration
+        fields = [
+            'id',
+            'registration_id',
+            'verification_token',
+            'event',
+            'event_title',
+            'event_slug',
+            'ticket_category',
+            'ticket_category_name',
+            'participant_name',
+            'participant_email',
+            'participant_phone',
+            'answers',
+            'files',
+            'status',
+            'confirmation_email_sent',
+            'created_at',
+        ]
+        read_only_fields = fields
+
+
+class PublicRegistrationVerificationSerializer(serializers.ModelSerializer):
+    """Public-safe ticket verification response exposing no sensitive PII/answers."""
+
+    ticket_category_name = serializers.CharField(source='ticket_category.name', read_only=True)
+    event_title = serializers.CharField(source='event.title', read_only=True)
+    event_slug = serializers.CharField(source='event.slug', read_only=True)
+    event_date = serializers.DateField(source='event.event_date', read_only=True)
+    start_time = serializers.TimeField(source='event.start_time', read_only=True)
+    end_time = serializers.TimeField(source='event.end_time', read_only=True)
+    mode = serializers.CharField(source='event.mode', read_only=True)
+    venue_name = serializers.CharField(source='event.venue_name', read_only=True)
+    organization_name = serializers.CharField(source='event.organization.name', read_only=True)
+
+    class Meta:
+        model = Registration
+        fields = [
+            'registration_id',
+            'verification_token',
+            'status',
+            'participant_name',
+            'ticket_category_name',
+            'event_title',
+            'event_slug',
+            'event_date',
+            'start_time',
+            'end_time',
+            'mode',
+            'venue_name',
+            'organization_name',
+            'confirmation_email_sent',
+            'created_at',
+        ]
+        read_only_fields = fields
 
 
 class TicketCategorySerializer(serializers.ModelSerializer):
