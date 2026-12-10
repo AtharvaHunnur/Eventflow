@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Calendar,
+  CalendarDays,
+  PlusCircle,
   LayoutDashboard,
   Building2,
   LogOut,
@@ -15,6 +17,8 @@ import { useToast } from '../context/ToastContext';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/events', label: 'Events', icon: CalendarDays },
+  { to: '/events/create', label: 'Create Event', icon: PlusCircle },
   { to: '/profile', label: 'Organization Profile', icon: Building2 },
 ];
 

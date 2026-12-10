@@ -32,7 +32,7 @@ Organizers of conferences, college fests, workshops, and meetups frequently rely
 
 ## B. Complete Project Structure
 
-### Current Repository Layout (Phase 2)
+### Current Repository Layout (Phase 3)
 ```text
 EventManagement/
 ├── .env.example                  # Template of all backend and frontend environment variables
@@ -43,7 +43,7 @@ EventManagement/
 │   ├── requirements.txt          # Pinned Python dependencies
 │   ├── config/
 │   │   ├── settings.py           # Environment-driven Django, DRF, SimpleJWT, AUTH_USER_MODEL, CORS, Storage & Email config
-│   │   ├── urls.py               # Root URL router (/api/health/, /api/auth/, /api/organization/, /django-admin/)
+│   │   ├── urls.py               # Root URL router (/api/health/, /api/auth/, /api/organization/, /api/events/, /api/dashboard/)
 │   │   ├── validators.py         # Pillow-backed image & document upload validation (extension, size, decoding)
 │   │   ├── wsgi.py / asgi.py
 │   │   └── tests.py              # Health endpoint test
@@ -51,47 +51,42 @@ EventManagement/
 │   │   ├── models.py             # Custom User model (email login, organization/admin roles) + UserManager
 │   │   ├── permissions.py        # IsOrganizationUser, IsOrganizationOwner, IsPlatformAdmin
 │   │   ├── serializers.py        # Signup, Login, AdminLogin, Logout, UserSerializer, JWT pair builder
-│   │   ├── views.py              # Auth APIViews
-│   │   ├── urls.py               # /api/auth/* routes
-│   │   ├── admin.py              # Django admin config for User
-│   │   ├── migrations/0001_initial.py
-│   │   └── tests.py              # Auth, JWT rotation/blacklist, duplicate email, admin separation tests
+│   │   ├── views.py / urls.py / admin.py / tests.py
+│   │   └── migrations/0001_initial.py
 │   ├── organizations/
 │   │   ├── models.py             # Organization tenant model (owner, name, slug, email, phone, logo, is_active)
-│   │   ├── serializers.py        # OrganizationSerializer, OrganizationProfileUpdateSerializer
-│   │   ├── views.py              # OrganizationProfileView (GET/PATCH)
-│   │   ├── urls.py               # /api/organization/profile/
-│   │   ├── admin.py              # Django admin config for Organization
-│   │   ├── migrations/0001_initial.py
-│   │   └── tests.py              # Profile CRUD & role isolation tests
-│   ├── events/                   # [Phase 3–4] Event CRUD, EventPage, PageSection, media & public views
+│   │   ├── serializers.py / views.py / urls.py / admin.py / tests.py
+│   │   └── migrations/0001_initial.py
+│   ├── events/
+│   │   ├── models.py             # Event & EventImage models with composite indexes and unique slug generation
+│   │   ├── serializers.py        # EventSerializer & EventImageSerializer with date/time/mode/media validation
+│   │   ├── views.py              # EventListCreateView, EventDetailView, EventStatusActionView, EventGalleryView
+│   │   ├── urls.py               # /api/events/* routes
+│   │   ├── admin.py / tests.py
+│   │   └── migrations/0001_initial.py
 │   ├── registrations/            # [Phase 5–8] Dynamic fields, tickets, atomic registrations, QR, CSV
-│   └── dashboard/                # [Phase 3, 8, 9] Org dashboard stats, event analytics, platform admin APIs
+│   └── dashboard/
+│       ├── views.py              # OrganizationDashboardView (real ORM stats, upcoming/past events, recent registrations)
+│       ├── urls.py               # /api/dashboard/
+│       └── tests.py              # Dashboard aggregation & cross-org isolation tests
 └── frontend/
     ├── index.html
     ├── package.json
     ├── postcss.config.js / tailwind.config.js / vite.config.js
     └── src/
         ├── main.jsx
-        ├── App.jsx               # BrowserRouter with Public, Auth, Protected Organization routes & 404
+        ├── App.jsx               # BrowserRouter with Public, Auth, Protected Organization & Event routes, 404
         ├── index.css
-        ├── utils/
-        │   ├── tokenStorage.js   # LocalStorage JWT access/refresh wrapper
-        │   └── errorUtils.js     # DRF error parser
-        ├── services/
-        │   ├── api.js            # Axios client + Bearer injector + queued 401 refresh interceptor
-        │   └── authService.js    # Auth & organization profile API calls
-        ├── context/
-        │   ├── AuthContext.jsx   # Global auth/organization session provider
-        │   └── ToastContext.jsx  # Floating notification toast provider
-        ├── routes/
-        │   └── ProtectedRoute.jsx # Role-based route guard (organization vs admin)
-        ├── layouts/
-        │   ├── AuthLayout.jsx    # Split SaaS authentication layout
-        │   ├── OrganizationLayout.jsx # Responsive sidebar, top navbar & profile dropdown
-        │   └── PublicLayout.jsx  # Public header/footer layout
-        ├── components/ui/        # Button, Input, Textarea, Card, Badge, Spinner, EmptyState, ConfirmDialog
-        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage (shell), ProfilePage, NotFoundPage
+        ├── utils/                # tokenStorage.js, errorUtils.js
+        ├── services/             # api.js, authService.js, eventService.js, dashboardService.js
+        ├── context/              # AuthContext.jsx, ToastContext.jsx
+        ├── routes/               # ProtectedRoute.jsx
+        ├── layouts/              # AuthLayout.jsx, OrganizationLayout.jsx, EventWorkspaceLayout.jsx, PublicLayout.jsx
+        ├── components/
+        │   ├── ui/               # Button, Input, Select, Textarea, Card, Badge, Spinner, Skeleton, EmptyState, ConfirmDialog
+        │   ├── wizard/           # EventWizard.jsx (6-step create/edit wizard)
+        │   └── events/           # EventGalleryManager.jsx (multi-image gallery uploader)
+        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage, ProfilePage, EventListPage, CreateEventPage, EditEventPage, EventDetailPage, NotFoundPage
 ```
 
 ---
@@ -106,11 +101,12 @@ EventManagement/
 | `/` | `HomePage` | Public | None | Root entry inside `PublicLayout`; links to `/signup`, `/login`, or `/dashboard` | Implemented (Phase 2) |
 | `/login` | `LoginPage` | Public | None | Navbar/CTA → Login → `/dashboard` (redirects if already signed in) | Implemented (Phase 2) |
 | `/signup` | `SignupPage` | Public | None | Login/CTA → Multipart Signup (with optional logo) → `/dashboard` | Implemented (Phase 2) |
-| `/dashboard` | `DashboardPage` | Organization | JWT (`organization`) | Login/Signup → Protected `OrganizationLayout` workspace (metrics added in Phase 3) | Implemented Shell (Phase 2) |
+| `/dashboard` | `DashboardPage` | Organization | JWT (`organization`) | Login/Signup → Real-time ORM metrics, upcoming/past events, recent registrations | Implemented (Phase 3) |
 | `/profile` | `ProfilePage` | Organization | JWT (`organization`) | Sidebar / TopNavbar profile dropdown → Edit Org Profile | Implemented (Phase 2) |
-| `/events` | `EventListPage` | Organization | JWT (`organization`) | Sidebar → Events | Planned (Phase 3) |
-| `/events/create` | `CreateEventPage` | Organization | JWT (`organization`) | Dashboard/Events → 6-Step Event Wizard → `/events/:id` | Planned (Phase 3) |
-| `/events/:id` | `EventDetailPage` | Organization | JWT (`organization`) | Event List → Event Overview & Publish Controls | Planned (Phase 3) |
+| `/events` | `EventListPage` | Organization | JWT (`organization`) | Sidebar → Events (search, status filter, delete confirm) | Implemented (Phase 3) |
+| `/events/create` | `CreateEventPage` | Organization | JWT (`organization`) | Dashboard/Events → 6-Step `EventWizard` → `/events/:id` | Implemented (Phase 3) |
+| `/events/:id` | `EventDetailPage` | Organization | JWT (`organization`) | Event List → `EventWorkspaceLayout` Overview, Status Controls & Gallery | Implemented (Phase 3) |
+| `/events/:id/edit` | `EditEventPage` | Organization | JWT (`organization`) | Event Workspace → 6-Step `EventWizard` (Edit mode) → `/events/:id` | Implemented (Phase 3) |
 | `/events/:id/builder` | `LandingPageBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Visual Landing Page Builder & Live Preview | Planned (Phase 4) |
 | `/events/:id/form-builder` | `FormBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Dynamic Registration Form Builder | Planned (Phase 5) |
 | `/events/:id/tickets` | `TicketManagementPage` | Organization | JWT (`organization`) | Event Tabs → Ticket Categories & Capacity Settings | Planned (Phase 6) |
@@ -138,7 +134,7 @@ EventManagement/
 
 ## E. Backend API Documentation
 
-### Implemented Endpoints (Phase 2)
+### Implemented Endpoints (Phases 1–3)
 
 | Method | Endpoint | Auth / Permission | Purpose | Consuming Page |
 |---|---|---|---|---|
@@ -151,10 +147,13 @@ EventManagement/
 | `GET` | `/api/auth/me/` | IsAuthenticated | Returns current user & active organization profile | `AuthContext` |
 | `GET` | `/api/organization/profile/` | `IsOrganizationUser` | Returns authenticated organization's own profile | `ProfilePage` |
 | `PATCH` | `/api/organization/profile/` | `IsOrganizationUser` | Updates `name`, `phone`, `description`, `logo` (multipart/JSON) | `ProfilePage` |
+| `GET` | `/api/dashboard/` | `IsOrganizationUser` | Real-time ORM summary stats, upcoming/past events, recent registrations | `DashboardPage` |
+| `GET` / `POST` | `/api/events/` | `IsOrganizationUser` | List (filterable by `status` & `search`) or create events for own org | `EventListPage`, `CreateEventPage` |
+| `GET` / `PUT` / `PATCH` / `DELETE` | `/api/events/{id}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Retrieve, update, or delete an owned event | `EventDetailPage`, `EditEventPage` |
+| `POST` | `/api/events/{id}/{publish\|unpublish\|close-registrations\|reopen-registrations\|cancel}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Transition event status or registration availability | `EventWorkspaceLayout` |
+| `GET` / `POST` / `DELETE` | `/api/events/{id}/gallery/` & `gallery/{image_id}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Manage multiple promotional gallery images | `EventGalleryManager` |
 
-### Planned Endpoints (Phases 3–9)
-- **Dashboard (`dashboard`)**: `GET /api/dashboard/`
-- **Events (`events`)**: `GET/POST /api/events/`, `GET/PUT/PATCH/DELETE /api/events/{id}/`, `POST /api/events/{id}/publish/`, `POST /api/events/{id}/unpublish/`, `POST /api/events/{id}/close-registrations/`, `POST /api/events/{id}/reopen-registrations/`, `POST /api/events/{id}/cancel/`, `GET/POST /api/events/{id}/gallery/`, `DELETE /api/events/{id}/gallery/{image_id}/`
+### Planned Endpoints (Phases 4–9)
 - **Landing Page Builder (`events`)**: `GET/PUT /api/events/{id}/page/`, `GET/POST /api/events/{id}/sections/`, `PATCH/DELETE /api/events/{id}/sections/{section_id}/`, `POST /api/events/{id}/sections/reorder/`
 - **Form Builder (`registrations`)**: `GET/POST /api/events/{id}/fields/`, `PATCH/DELETE /api/events/{id}/fields/{field_id}/`, `POST /api/events/{id}/fields/reorder/`
 - **Tickets (`registrations`)**: `GET/POST /api/events/{id}/tickets/`, `PATCH/DELETE /api/events/{id}/tickets/{ticket_id}/`
@@ -315,8 +314,7 @@ erDiagram
 
 - [x] **Phase 1: Project initialization, React + Vite + Tailwind + Django + DRF + health check** *(Completed)*
 - [x] **Phase 2: Organization authentication, JWT rotation/blacklisting & profile management** *(Completed)*
-- [ ] Organization dashboard *(shell ready; metrics in Phase 3)*
-- [ ] Event creation wizard & management
+- [x] **Phase 3: Organization dashboard, 6-step event wizard, event CRUD & multi-image gallery** *(Completed)*
 - [ ] Landing page builder & dual templates
 - [ ] Dynamic registration form builder
 - [ ] Ticket categories & concurrency-safe capacity
@@ -370,9 +368,19 @@ npm run dev
   - `OrganizationProfileTests`: unauthenticated profile access blocked (`401`), admin blocked from org profile endpoint (`403`), organization GET & multipart PATCH profile update.
 - **Frontend (`npm run build` in `frontend/`):** Built cleanly in `3.78s` (`dist/assets/index-Dyd0Hxcn.js` `272.23 kB`).
 
+### Phase 3 Verified Tests
+- **Backend (`backend\venv\Scripts\python.exe backend\manage.py test config accounts organizations events dashboard`):** `Ran 16 tests in 9.170s — OK`:
+  - `EventIsolationAndCrudTests`: multipart event creation with banner/logo, gallery upload, publish/unpublish/close-registrations, date/time/mode validation, and strict Org A vs Org B isolation (`403` on GET/PATCH/DELETE/publish).
+  - `DashboardTests`: real-time counts (`total_events`, `active_events`, `upcoming_events`, `past_events`) isolated strictly to the requesting organization.
+- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `5.92s` (`dist/assets/index-oUb24gO4.js` `321.51 kB`).
+
 ---
 
 ## L. Development Changelog
+
+### v0.3.0 — Phase 3: Event Management & Organization Dashboard (2026-12-10)
+- **Backend:** Implemented `events.Event` and `events.EventImage` models + migration, `EventSerializer` date/time/mode/media validation, organization-isolated `events` views/urls, and `dashboard.OrganizationDashboardView`.
+- **Frontend:** Built `DashboardPage` with live stats & skeleton states, `EventListPage`, 6-step `EventWizard` (`CreateEventPage` & `EditEventPage`), `EventWorkspaceLayout`, `EventDetailPage`, and `EventGalleryManager`.
 
 ### v0.2.0 — Phase 2: Database Models & Authentication (2026-12-10)
 - **Backend:** Implemented `accounts.User` (`AbstractBaseUser`), `organizations.Organization`, `config/validators.py` (Pillow + size/extension checks), DRF permissions (`IsOrganizationUser`, `IsOrganizationOwner`, `IsPlatformAdmin`), JWT auth & profile endpoints, initial migrations, and 11 new automated tests.
