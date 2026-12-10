@@ -66,6 +66,56 @@ class EventImageSerializer(serializers.ModelSerializer):
         return value
 
 
+class PublicEventSummarySerializer(serializers.ModelSerializer):
+    """Lightweight public card representation for the public event directory."""
+
+    organization_name = serializers.CharField(source='organization.name', read_only=True)
+    organization_logo = serializers.ImageField(source='organization.logo', read_only=True)
+    registrations_count = serializers.SerializerMethodField()
+    seats_remaining = serializers.SerializerMethodField()
+    can_register = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Event
+        fields = [
+            'id',
+            'title',
+            'slug',
+            'description',
+            'category',
+            'event_date',
+            'start_time',
+            'end_time',
+            'mode',
+            'venue_name',
+            'banner',
+            'logo',
+            'organization_name',
+            'organization_logo',
+            'max_capacity',
+            'registrations_open',
+            'registrations_count',
+            'seats_remaining',
+            'can_register',
+        ]
+
+    def _get_availability(self, obj):
+        if not hasattr(obj, '_cached_availability'):
+            from registrations.services import compute_event_availability
+
+            obj._cached_availability = compute_event_availability(obj)
+        return obj._cached_availability
+
+    def get_registrations_count(self, obj):
+        return self._get_availability(obj)['total_registered']
+
+    def get_seats_remaining(self, obj):
+        return self._get_availability(obj)['overall_remaining']
+
+    def get_can_register(self, obj):
+        return self._get_availability(obj)['can_register']
+
+
 class PublicEventSerializer(serializers.ModelSerializer):
     """Public-safe event representation excluding private admin/org details."""
 

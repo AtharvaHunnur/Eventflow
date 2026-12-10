@@ -21,6 +21,7 @@ from .serializers import (
     EventSerializer,
     PageSectionSerializer,
     PublicEventSerializer,
+    PublicEventSummarySerializer,
 )
 from .services import default_section_content, ensure_default_event_page
 
@@ -353,6 +354,44 @@ class BuilderImageUploadView(APIView):
         if file_url.startswith('/'):
             file_url = request.build_absolute_uri(file_url)
         return Response({'url': file_url}, status=status.HTTP_201_CREATED)
+
+
+class PublicEventListView(APIView):
+    """GET /api/public/events/ — List all published events from active organizations."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        qs = (
+            Event.objects.filter(
+                status=Event.Status.PUBLISHED,
+                organization__is_active=True,
+            )
+            .select_related('organization')
+            .prefetch_related('ticket_categories', 'registrations')
+            .order_by('event_date', 'start_time')
+        )
+
+        search = (request.query_params.get('search') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(title__icontains=search)
+                | Q(description__icontains=search)
+                | Q(venue_name__icontains=search)
+                | Q(organization__name__icontains=search)
+                | Q(category__icontains=search)
+            )
+
+        category = (request.query_params.get('category') or '').strip()
+        if category and category != 'all':
+            qs = qs.filter(category=category)
+
+        mode = (request.query_params.get('mode') or '').strip()
+        if mode and mode != 'all':
+            qs = qs.filter(mode=mode)
+
+        serializer = PublicEventSummarySerializer(qs, many=True, context={'request': request})
+        return Response(serializer.data)
 
 
 class PublicEventDetailView(APIView):

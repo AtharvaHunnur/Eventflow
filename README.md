@@ -113,7 +113,7 @@ EventManagement/
 
 | Route URL | Page / Component | User Role | Auth | Entry / Navigation Flow | Status |
 |---|---|---|---|---|---|
-| `/` | `HomePage` | Public | None | Root entry inside `PublicLayout`; links to `/signup`, `/login`, or `/dashboard` | Implemented (Phase 2) |
+| `/` | `HomePage` | Public | None | Public Events Directory displaying all live published events with search, category & mode filters | Implemented |
 | `/login` | `LoginPage` | Public | None | Unified login for Organization (`/dashboard`) & Platform Admin (`/admin`) | Implemented |
 | `/signup` | `SignupPage` | Public | None | Login/CTA → Multipart Signup (with optional logo) → `/dashboard` | Implemented (Phase 2) |
 | `/dashboard` | `DashboardPage` | Organization | JWT (`organization`) | Login/Signup → Real-time ORM metrics, upcoming/past events, recent registrations | Implemented (Phase 3) |
@@ -179,6 +179,7 @@ EventManagement/
 | `POST` | `/api/events/{id}/fields/reorder/` | `IsOrganizationUser`, `IsOrganizationOwner` | Persist ordered registration field IDs atomically | `FormBuilderPage` |
 | `GET` / `POST` | `/api/events/{id}/tickets/` | `IsOrganizationUser`, `IsOrganizationOwner` | List (auto-seeds `General Pass`) or create free ticket category | `TicketManagementPage` |
 | `PATCH` / `DELETE` | `/api/events/{id}/tickets/{ticket_id}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Update quantity/availability or delete unused category | `TicketManagementPage` |
+| `GET` | `/api/public/events/` | AllowAny | List all published events from active organizations (filterable by `search`, `category`, `mode`) | `HomePage` |
 | `GET` | `/api/public/events/{slug}/` | AllowAny | Fetch published event landing page, visible sections, fields, tickets & availability | `PublicEventPage` |
 | `POST` | `/api/public/events/{slug}/report/` | AllowAny | Submit moderation report on a published event | `PublicEventPage` |
 | `POST` | `/api/public/events/{slug}/register/` | AllowAny | Atomic capacity-locked registration, dynamic validation, email & QR token | `PublicEventPage` |
@@ -455,11 +456,16 @@ To populate a ready-to-demo organization, published event (`/event/techfest-2027
   - `PlatformAdminTests`: ordinary organization blocked (`403`) from `/api/admin/*`, admin overview counts, event takedown removing public visibility (`404`), and organization deactivation blocking org API access (`403`).
 - **Demo Seeder & Static Collection:** Verified `python manage.py seed_demo` and `python manage.py collectstatic --noinput` (`154 static files copied`).
 - **Live Local HTTP End-to-End Smoke Test:** Started Django `runserver` on `127.0.0.1:8011` and verified `GET /api/health/` (`ok`), `GET /api/public/events/techfest-2027/`, `POST /api/auth/login/` (`demo@technova.org`), and `GET /api/dashboard/` (`total_events=1`, `total_registrations=2`).
-- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `8.94s` (`dist/assets/index-BIP1kni-.js` `912.88 kB`).
+- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `7.87s` (`dist/assets/index-CKrOigh6.js` `912.77 kB`).
+- **Latest Full Backend Run:** `Ran 26 tests in 20.578s — OK` (including `PublicEventDirectoryTests`).
 
 ---
 
 ## L. Development Changelog
+
+### v1.2.0 — Unified Login & Public Events Directory Homepage (2026-12-10)
+- **Unified Login:** Updated `POST /api/auth/login/` and `LoginPage.jsx` so organizations and platform administrators sign in from `/login` and automatically route to `/dashboard` or `/admin`.
+- **Public Events Directory:** Added `GET /api/public/events/` (`PublicEventListView`) and replaced the static landing hero on `/` (`HomePage.jsx`) with a live searchable, filterable public event directory for first-time visitors.
 
 ### v1.1.0 — UI Architecture & Design System Redesign (2026-12-10)
 - **Design System:** Replaced generic indigo/slate boilerplate with a warm alabaster (`#F7F6F2`), charcoal ink (`#18181B`), and deep emerald (`#0D6E5B`) editorial palette paired with `Plus Jakarta Sans`, `Instrument Serif`, and `JetBrains Mono`.

@@ -282,3 +282,72 @@ class LandingPageBuilderTests(APITestCase):
             403,
         )
 
+
+class PublicEventDirectoryTests(APITestCase):
+    def setUp(self):
+        res = self.client.post(
+            '/api/auth/signup/',
+            {
+                'organization_name': 'Directory Org',
+                'email': 'dir@events.org',
+                'phone': '+91 9555500001',
+                'password': 'DirPassword#2027',
+            },
+            format='json',
+        )
+        self.token = res.json()['tokens']['access']
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token}')
+
+        ev1 = self.client.post(
+            '/api/events/',
+            {
+                'title': 'Public AI Summit',
+                'description': 'Open AI meetup.',
+                'category': 'conference',
+                'event_date': (timezone.localdate() + timedelta(days=10)).isoformat(),
+                'start_time': '09:00:00',
+                'end_time': '17:00:00',
+                'mode': 'hybrid',
+                'venue_name': 'Main Hall',
+                'meeting_link': 'https://meet.example.com/ai',
+                'organizer_name': 'Dir',
+                'organizer_email': 'dir@events.org',
+                'organizer_phone': '+91 9555500001',
+                'max_capacity': 100,
+            },
+            format='json',
+        ).json()
+        self.client.post(f"/api/events/{ev1['id']}/publish/")
+
+        # Second event remains draft (must NOT appear in public listing)
+        self.client.post(
+            '/api/events/',
+            {
+                'title': 'Private Draft Event',
+                'description': 'Hidden.',
+                'category': 'workshop',
+                'event_date': (timezone.localdate() + timedelta(days=15)).isoformat(),
+                'start_time': '10:00:00',
+                'end_time': '12:00:00',
+                'mode': 'online',
+                'meeting_link': 'https://meet.example.com/draft',
+                'organizer_name': 'Dir',
+                'organizer_email': 'dir@events.org',
+                'organizer_phone': '+91 9555500001',
+            },
+            format='json',
+        )
+
+    def test_public_directory_lists_only_published_events_and_filters(self):
+        anon = self.client.__class__()
+        res = anon.get('/api/public/events/')
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]['title'], 'Public AI Summit')
+        self.assertEqual(data[0]['seats_remaining'], 100)
+
+        filtered = anon.get('/api/public/events/?category=workshop')
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(len(filtered.json()), 0)
+
