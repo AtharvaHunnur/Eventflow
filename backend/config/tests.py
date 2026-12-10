@@ -12,3 +12,4 @@ class HealthCheckTests(TestCase):
             'service': 'EventFlow API',
             'database': 'connected',
         })
+

@@ -32,7 +32,7 @@ Organizers of conferences, college fests, workshops, and meetups frequently rely
 
 ## B. Complete Project Structure
 
-### Current Repository Layout (Phase 1)
+### Current Repository Layout (Phase 2)
 ```text
 EventManagement/
 ├── .env.example                  # Template of all backend and frontend environment variables
@@ -42,37 +42,57 @@ EventManagement/
 │   ├── manage.py                 # Django CLI entry point
 │   ├── requirements.txt          # Pinned Python dependencies
 │   ├── config/
-│   │   ├── __init__.py
-│   │   ├── settings.py           # Environment-driven Django, DRF, JWT, CORS, Storage & Email config
-│   │   ├── urls.py               # Root URL router (currently exposes /api/health/ and /django-admin/)
-│   │   ├── wsgi.py               # Gunicorn WSGI entry point
-│   │   ├── asgi.py               # ASGI entry point
-│   │   └── tests.py              # Phase 1 health endpoint automated tests
-│   ├── accounts/                 # [Phase 2] Custom User model, JWT auth, role permissions
-│   ├── organizations/            # [Phase 2] Organization profiles and ownership isolation
+│   │   ├── settings.py           # Environment-driven Django, DRF, SimpleJWT, AUTH_USER_MODEL, CORS, Storage & Email config
+│   │   ├── urls.py               # Root URL router (/api/health/, /api/auth/, /api/organization/, /django-admin/)
+│   │   ├── validators.py         # Pillow-backed image & document upload validation (extension, size, decoding)
+│   │   ├── wsgi.py / asgi.py
+│   │   └── tests.py              # Health endpoint test
+│   ├── accounts/
+│   │   ├── models.py             # Custom User model (email login, organization/admin roles) + UserManager
+│   │   ├── permissions.py        # IsOrganizationUser, IsOrganizationOwner, IsPlatformAdmin
+│   │   ├── serializers.py        # Signup, Login, AdminLogin, Logout, UserSerializer, JWT pair builder
+│   │   ├── views.py              # Auth APIViews
+│   │   ├── urls.py               # /api/auth/* routes
+│   │   ├── admin.py              # Django admin config for User
+│   │   ├── migrations/0001_initial.py
+│   │   └── tests.py              # Auth, JWT rotation/blacklist, duplicate email, admin separation tests
+│   ├── organizations/
+│   │   ├── models.py             # Organization tenant model (owner, name, slug, email, phone, logo, is_active)
+│   │   ├── serializers.py        # OrganizationSerializer, OrganizationProfileUpdateSerializer
+│   │   ├── views.py              # OrganizationProfileView (GET/PATCH)
+│   │   ├── urls.py               # /api/organization/profile/
+│   │   ├── admin.py              # Django admin config for Organization
+│   │   ├── migrations/0001_initial.py
+│   │   └── tests.py              # Profile CRUD & role isolation tests
 │   ├── events/                   # [Phase 3–4] Event CRUD, EventPage, PageSection, media & public views
 │   ├── registrations/            # [Phase 5–8] Dynamic fields, tickets, atomic registrations, QR, CSV
 │   └── dashboard/                # [Phase 3, 8, 9] Org dashboard stats, event analytics, platform admin APIs
 └── frontend/
-    ├── index.html                # HTML shell with Google Fonts (Inter, Playfair Display, Space Grotesk)
-    ├── package.json              # React 18, Vite, Tailwind, Axios, Recharts, dnd-kit, Lucide dependencies
-    ├── postcss.config.js         # PostCSS configuration for Tailwind CSS
-    ├── tailwind.config.js        # Tailwind CSS scan paths and typography configuration
-    ├── vite.config.js            # Vite config with /api and /media dev proxy to Django
+    ├── index.html
+    ├── package.json
+    ├── postcss.config.js / tailwind.config.js / vite.config.js
     └── src/
-        ├── main.jsx              # React root mount
-        ├── App.jsx               # Root router (Phase 1 FoundationCheckPage verifying /api/health/)
-        ├── index.css             # Tailwind base styles
-        └── services/
-            └── api.js            # Shared Axios instance
+        ├── main.jsx
+        ├── App.jsx               # BrowserRouter with Public, Auth, Protected Organization routes & 404
+        ├── index.css
+        ├── utils/
+        │   ├── tokenStorage.js   # LocalStorage JWT access/refresh wrapper
+        │   └── errorUtils.js     # DRF error parser
+        ├── services/
+        │   ├── api.js            # Axios client + Bearer injector + queued 401 refresh interceptor
+        │   └── authService.js    # Auth & organization profile API calls
+        ├── context/
+        │   ├── AuthContext.jsx   # Global auth/organization session provider
+        │   └── ToastContext.jsx  # Floating notification toast provider
+        ├── routes/
+        │   └── ProtectedRoute.jsx # Role-based route guard (organization vs admin)
+        ├── layouts/
+        │   ├── AuthLayout.jsx    # Split SaaS authentication layout
+        │   ├── OrganizationLayout.jsx # Responsive sidebar, top navbar & profile dropdown
+        │   └── PublicLayout.jsx  # Public header/footer layout
+        ├── components/ui/        # Button, Input, Textarea, Card, Badge, Spinner, EmptyState, ConfirmDialog
+        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage (shell), ProfilePage, NotFoundPage
 ```
-
-### Planned Frontend & Backend Expansion (Phases 2–9)
-- `frontend/src/context/` — `AuthContext.jsx`, `ToastContext.jsx`
-- `frontend/src/routes/` — `AppRoutes.jsx`, `ProtectedRoute.jsx`
-- `frontend/src/layouts/` — `AuthLayout.jsx`, `OrganizationLayout.jsx`, `EventWorkspaceLayout.jsx`, `AdminLayout.jsx`, `PublicLayout.jsx`
-- `frontend/src/components/` — Reusable UI primitives, multi-step wizard steps, dnd-kit landing page builder & templates, dynamic form builder & renderer, ticket manager, participant modal & QR ticket card
-- `frontend/src/pages/` — Auth, Organization Dashboard, Event Workspace, Public Event & Confirmation, and Platform Admin pages
 
 ---
 
@@ -83,11 +103,11 @@ EventManagement/
 
 | Route URL | Page / Component | User Role | Auth | Entry / Navigation Flow | Status |
 |---|---|---|---|---|---|
-| `/` | `FoundationCheckPage` *(temp)* → `HomePage` | Public | None | Root entry; verifies API health in Phase 1; links to Login/Signup/Public Events | Implemented (Phase 1) |
-| `/login` | `LoginPage` | Public | None | Navbar/CTA → Login → `/dashboard` | Planned (Phase 2) |
-| `/signup` | `SignupPage` | Public | None | Login/CTA → Signup → `/dashboard` | Planned (Phase 2) |
-| `/dashboard` | `DashboardPage` | Organization | JWT (`organization`) | Login → Dashboard; displays stats & quick actions | Planned (Phase 3) |
-| `/profile` | `ProfilePage` | Organization | JWT (`organization`) | TopNavbar profile menu → Organization Profile | Planned (Phase 2) |
+| `/` | `HomePage` | Public | None | Root entry inside `PublicLayout`; links to `/signup`, `/login`, or `/dashboard` | Implemented (Phase 2) |
+| `/login` | `LoginPage` | Public | None | Navbar/CTA → Login → `/dashboard` (redirects if already signed in) | Implemented (Phase 2) |
+| `/signup` | `SignupPage` | Public | None | Login/CTA → Multipart Signup (with optional logo) → `/dashboard` | Implemented (Phase 2) |
+| `/dashboard` | `DashboardPage` | Organization | JWT (`organization`) | Login/Signup → Protected `OrganizationLayout` workspace (metrics added in Phase 3) | Implemented Shell (Phase 2) |
+| `/profile` | `ProfilePage` | Organization | JWT (`organization`) | Sidebar / TopNavbar profile dropdown → Edit Org Profile | Implemented (Phase 2) |
 | `/events` | `EventListPage` | Organization | JWT (`organization`) | Sidebar → Events | Planned (Phase 3) |
 | `/events/create` | `CreateEventPage` | Organization | JWT (`organization`) | Dashboard/Events → 6-Step Event Wizard → `/events/:id` | Planned (Phase 3) |
 | `/events/:id` | `EventDetailPage` | Organization | JWT (`organization`) | Event List → Event Overview & Publish Controls | Planned (Phase 3) |
@@ -103,32 +123,36 @@ EventManagement/
 | `/admin` | `AdminDashboardPage` | Admin | JWT (`admin`) | Admin Login → Platform Overview | Planned (Phase 9) |
 | `/admin/organizations` | `AdminOrganizationsPage` | Admin | JWT (`admin`) | Admin Sidebar → Activate/Deactivate Organizations | Planned (Phase 9) |
 | `/admin/events` | `AdminEventsPage` | Admin | JWT (`admin`) | Admin Sidebar → Moderate / Takedown Events | Planned (Phase 9) |
-| `*` | `NotFoundPage` | Any | None | Unmatched routes → 404 screen with safe return links | Planned (Phase 2) |
+| `*` | `NotFoundPage` | Any | None | Unmatched routes → 404 screen with link to `/` | Implemented (Phase 2) |
 
 ---
 
 ## D. Page-to-Page Rendering & Component Relationships
 
-Currently in Phase 1, `App.jsx` renders `FoundationCheckPage` inside `BrowserRouter` and calls `GET /api/health/` via `src/services/api.js`.
-
-Planned component hierarchy for upcoming phases:
-- `OrganizationLayout` wraps `Sidebar`, `TopNavbar` (with profile menu), and `<Outlet />`.
-- `EventWorkspaceLayout` wraps an event-level tab bar (`Overview`, `Landing Page`, `Registration Form`, `Tickets`, `Participants`, `Analytics`) plus status/publish controls.
-- `PublicEventPage` dynamically reads `page.template_key` (`modern_conference` or `minimal_professional`), `page.theme_config`, `sections`, `ticket_categories`, and `registration_fields` from Django and passes them into the selected template component and `DynamicFormRenderer`.
+- `App.jsx` wraps the router in `ToastProvider` and `AuthProvider` (`AuthContext` hydrates the session on boot via `GET /api/auth/me/`).
+- `PublicLayout` renders the top navigation bar, `<Outlet />` (`HomePage`), and footer.
+- `AuthLayout` wraps `LoginPage` and `SignupPage` with branding and form cards.
+- `ProtectedRoute` checks `isAuthenticated` and `user.role`, redirecting unauthenticated or mismatched roles before rendering `OrganizationLayout` (responsive sidebar, top navbar with profile dropdown, and `<Outlet />` for `DashboardPage` and `ProfilePage`).
 
 ---
 
 ## E. Backend API Documentation
 
-### Implemented Endpoints (Phase 1)
+### Implemented Endpoints (Phase 2)
 
-| Method | Endpoint | Auth | Purpose | Consuming Page |
+| Method | Endpoint | Auth / Permission | Purpose | Consuming Page |
 |---|---|---|---|---|
-| `GET` | `/api/health/` | AllowAny | Returns `{ status, service, database }` after executing `SELECT 1` | `FoundationCheckPage` |
+| `GET` | `/api/health/` | AllowAny | Returns `{ status, service, database }` | Diagnostic |
+| `POST` | `/api/auth/signup/` | AllowAny | Creates `User` + `Organization` atomically; returns user, org & JWT pair | `SignupPage` |
+| `POST` | `/api/auth/login/` | AllowAny | Authenticates active organization user & returns JWT pair | `LoginPage` |
+| `POST` | `/api/auth/admin-login/` | AllowAny | Authenticates active platform admin (`role=admin`, `is_staff=True`) | `AdminLoginPage` *(Phase 9)* |
+| `POST` | `/api/auth/refresh/` | AllowAny (Refresh token) | Rotates refresh token & issues new access token | `api.js` interceptor |
+| `POST` | `/api/auth/logout/` | IsAuthenticated | Blacklists submitted refresh token | `OrganizationLayout` |
+| `GET` | `/api/auth/me/` | IsAuthenticated | Returns current user & active organization profile | `AuthContext` |
+| `GET` | `/api/organization/profile/` | `IsOrganizationUser` | Returns authenticated organization's own profile | `ProfilePage` |
+| `PATCH` | `/api/organization/profile/` | `IsOrganizationUser` | Updates `name`, `phone`, `description`, `logo` (multipart/JSON) | `ProfilePage` |
 
-### Planned Endpoints (Phases 2–9)
-- **Authentication (`accounts`)**: `POST /api/auth/signup/`, `POST /api/auth/login/`, `POST /api/auth/admin-login/`, `POST /api/auth/refresh/`, `POST /api/auth/logout/`, `GET /api/auth/me/`
-- **Organization (`organizations`)**: `GET/PATCH /api/organization/profile/`
+### Planned Endpoints (Phases 3–9)
 - **Dashboard (`dashboard`)**: `GET /api/dashboard/`
 - **Events (`events`)**: `GET/POST /api/events/`, `GET/PUT/PATCH/DELETE /api/events/{id}/`, `POST /api/events/{id}/publish/`, `POST /api/events/{id}/unpublish/`, `POST /api/events/{id}/close-registrations/`, `POST /api/events/{id}/reopen-registrations/`, `POST /api/events/{id}/cancel/`, `GET/POST /api/events/{id}/gallery/`, `DELETE /api/events/{id}/gallery/{image_id}/`
 - **Landing Page Builder (`events`)**: `GET/PUT /api/events/{id}/page/`, `GET/POST /api/events/{id}/sections/`, `PATCH/DELETE /api/events/{id}/sections/{section_id}/`, `POST /api/events/{id}/sections/reorder/`
@@ -290,8 +314,8 @@ erDiagram
 ## H. Feature Checklist & Status
 
 - [x] **Phase 1: Project initialization, React + Vite + Tailwind + Django + DRF + health check** *(Completed)*
-- [ ] Organization authentication & profile management
-- [ ] Organization dashboard
+- [x] **Phase 2: Organization authentication, JWT rotation/blacklisting & profile management** *(Completed)*
+- [ ] Organization dashboard *(shell ready; metrics in Phase 3)*
 - [ ] Event creation wizard & management
 - [ ] Landing page builder & dual templates
 - [ ] Dynamic registration form builder
@@ -337,12 +361,22 @@ npm run dev
 ## K. Testing Documentation
 
 ### Phase 1 Verified Tests
-- **Backend (`backend\venv\Scripts\python.exe backend\manage.py test config`):** `Ran 1 test in 0.005s — OK` (`HealthCheckTests.test_health_endpoint_returns_ok` verifying `GET /api/health/` returns HTTP 200 and DB connectivity).
+- **Backend (`backend\venv\Scripts\python.exe backend\manage.py test config`):** `Ran 1 test in 0.005s — OK`.
 - **Frontend (`npm run build` in `frontend/`):** Verified Vite + Tailwind CSS production bundle compilation.
+
+### Phase 2 Verified Tests
+- **Backend (`backend\venv\Scripts\python.exe backend\manage.py test config accounts organizations`):** `Ran 12 tests in 5.760s — OK`:
+  - `AuthenticationTests`: signup with Pillow-validated logo, duplicate email rejection (case-insensitive), invalid image rejection, invalid/valid login, deactivated org login & `/api/auth/me/` block, JWT refresh rotation & logout blacklisting, unauthenticated `/api/auth/me/` block, admin vs organization login separation.
+  - `OrganizationProfileTests`: unauthenticated profile access blocked (`401`), admin blocked from org profile endpoint (`403`), organization GET & multipart PATCH profile update.
+- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `3.78s` (`dist/assets/index-Dyd0Hxcn.js` `272.23 kB`).
 
 ---
 
 ## L. Development Changelog
+
+### v0.2.0 — Phase 2: Database Models & Authentication (2026-12-10)
+- **Backend:** Implemented `accounts.User` (`AbstractBaseUser`), `organizations.Organization`, `config/validators.py` (Pillow + size/extension checks), DRF permissions (`IsOrganizationUser`, `IsOrganizationOwner`, `IsPlatformAdmin`), JWT auth & profile endpoints, initial migrations, and 11 new automated tests.
+- **Frontend:** Built JWT Axios refresh interceptor, `AuthContext`, `ToastContext`, `ProtectedRoute`, `AuthLayout`, `OrganizationLayout`, `PublicLayout`, reusable UI kit (`components/ui/*`), `HomePage`, `LoginPage`, `SignupPage`, `ProfilePage`, `DashboardPage` shell, and `NotFoundPage`.
 
 ### v0.1.0 — Phase 1: Project Initialization (2026-12-10)
 - **Created:** `.gitignore`, `.env.example`, `README.md`, `backend/requirements.txt`, `backend/manage.py`, `backend/config/{settings,urls,wsgi,asgi,tests}.py`, app scaffolds (`accounts`, `organizations`, `events`, `registrations`, `dashboard`), `frontend/{package.json,vite.config.js,tailwind.config.js,postcss.config.js,index.html}`, `frontend/src/{main.jsx,App.jsx,index.css,services/api.js}`.
@@ -356,3 +390,4 @@ npm run dev
 2. **Canonical + JSONField Registration Storage:** `Registration` stores `participant_name`, `participant_email`, and `participant_phone` as indexed columns alongside the full `answers` JSONField so search, duplicate-prevention constraints, and CSV export remain fast and reliable across arbitrary custom forms.
 3. **Opaque QR Verification Token:** QR codes encode a non-PII verification URL (`/verify/<verification_token>`) so scanning never leaks personal participant details.
 4. **JWT Transport:** Access/refresh tokens are issued via DRF SimpleJWT; refresh rotation and blacklisting on logout are enabled to mitigate replay risk.
+
