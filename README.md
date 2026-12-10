@@ -65,7 +65,14 @@ EventManagement/
 │   │   ├── urls.py               # /api/events/* routes including /page/, /sections/, /builder-upload/
 │   │   ├── admin.py / tests.py
 │   │   └── migrations/0001_initial.py, 0002_eventpage_pagesection.py
-│   ├── registrations/            # [Phase 5–8] Dynamic fields, tickets, atomic registrations, QR, CSV
+│   ├── registrations/
+│   │   ├── models.py             # RegistrationField model (10 field types, validation_rules, unique field_key per event)
+│   │   ├── services.py           # 11-field predefined catalog, starter seeding & validate_dynamic_answers()
+│   │   ├── serializers.py        # RegistrationFieldSerializer (options, regex, length/range validation)
+│   │   ├── views.py              # RegistrationField CRUD, catalog & reorder APIViews
+│   │   ├── urls.py               # /api/events/{id}/fields/* routes
+│   │   ├── admin.py / tests.py
+│   │   └── migrations/0001_initial.py
 │   └── dashboard/
 │       ├── views.py              # OrganizationDashboardView (real ORM stats, upcoming/past events, recent registrations)
 │       ├── urls.py               # /api/dashboard/
@@ -79,7 +86,7 @@ EventManagement/
         ├── App.jsx               # BrowserRouter with Public, Auth, Protected Organization & Event routes, 404
         ├── index.css
         ├── utils/                # tokenStorage.js, errorUtils.js
-        ├── services/             # api.js, authService.js, eventService.js, builderService.js, dashboardService.js
+        ├── services/             # api.js, authService.js, eventService.js, builderService.js, formBuilderService.js, dashboardService.js
         ├── context/              # AuthContext.jsx, ToastContext.jsx
         ├── routes/               # ProtectedRoute.jsx
         ├── layouts/              # AuthLayout.jsx, OrganizationLayout.jsx, EventWorkspaceLayout.jsx, PublicLayout.jsx
@@ -88,8 +95,9 @@ EventManagement/
         │   ├── wizard/           # EventWizard.jsx (6-step create/edit wizard)
         │   ├── events/           # EventGalleryManager.jsx (multi-image gallery uploader)
         │   ├── builder/          # SortableSectionList.jsx (dnd-kit + up/down), SectionEditorPanel.jsx, ThemeCustomizer.jsx
+        │   ├── formBuilder/      # DynamicFormRenderer.jsx, FieldEditorPanel.jsx
         │   └── templates/        # LandingPageRenderer.jsx, TemplateModernConference.jsx, TemplateMinimalProfessional.jsx
-        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage, ProfilePage, EventListPage, CreateEventPage, EditEventPage, EventDetailPage, LandingPageBuilderPage, NotFoundPage
+        └── pages/                # HomePage, LoginPage, SignupPage, DashboardPage, ProfilePage, EventListPage, CreateEventPage, EditEventPage, EventDetailPage, LandingPageBuilderPage, FormBuilderPage, NotFoundPage
 ```
 
 ---
@@ -111,7 +119,7 @@ EventManagement/
 | `/events/:id` | `EventDetailPage` | Organization | JWT (`organization`) | Event List → `EventWorkspaceLayout` Overview, Status Controls & Gallery | Implemented (Phase 3) |
 | `/events/:id/edit` | `EditEventPage` | Organization | JWT (`organization`) | Event Workspace → 6-Step `EventWizard` (Edit mode) → `/events/:id` | Implemented (Phase 3) |
 | `/events/:id/builder` | `LandingPageBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Visual Landing Page Builder (`dnd-kit`, 9 sections, 2 templates, live Desktop/Mobile preview) | Implemented (Phase 4) |
-| `/events/:id/form-builder` | `FormBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Dynamic Registration Form Builder | Planned (Phase 5) |
+| `/events/:id/form-builder` | `FormBuilderPage` | Organization | JWT (`organization`) | Event Tabs → Dynamic Form Builder (11 presets, 10 types, dnd-kit + live validation preview) | Implemented (Phase 5) |
 | `/events/:id/tickets` | `TicketManagementPage` | Organization | JWT (`organization`) | Event Tabs → Ticket Categories & Capacity Settings | Planned (Phase 6) |
 | `/events/:id/participants` | `ParticipantsPage` | Organization | JWT (`organization`) | Event Tabs → Participant Search, Filter & CSV Export | Planned (Phase 8) |
 | `/events/:id/analytics` | `EventAnalyticsPage` | Organization | JWT (`organization`) | Event Tabs → Recharts Trends & Category Breakdown | Planned (Phase 8) |
@@ -160,9 +168,12 @@ EventManagement/
 | `PATCH` / `DELETE` | `/api/events/{id}/sections/{section_id}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Update or remove a section & normalize order | `LandingPageBuilderPage` |
 | `POST` | `/api/events/{id}/sections/reorder/` | `IsOrganizationUser`, `IsOrganizationOwner` | Persist ordered section IDs atomically | `LandingPageBuilderPage` |
 | `POST` | `/api/events/{id}/builder-upload/` | `IsOrganizationUser`, `IsOrganizationOwner` | Validate & upload custom hero/speaker/sponsor image | `SectionEditorPanel` |
+| `GET` / `POST` | `/api/events/{id}/fields/` | `IsOrganizationUser`, `IsOrganizationOwner` | List (auto-seeds 3 starter fields) or add dynamic form field | `FormBuilderPage` |
+| `GET` | `/api/events/{id}/fields/catalog/` | `IsOrganizationUser`, `IsOrganizationOwner` | Retrieve all 11 predefined field presets | `FormBuilderPage` |
+| `PATCH` / `DELETE` | `/api/events/{id}/fields/{field_id}/` | `IsOrganizationUser`, `IsOrganizationOwner` | Update field label, options, rules or delete field | `FieldEditorPanel` |
+| `POST` | `/api/events/{id}/fields/reorder/` | `IsOrganizationUser`, `IsOrganizationOwner` | Persist ordered registration field IDs atomically | `FormBuilderPage` |
 
-### Planned Endpoints (Phases 5–9)
-- **Form Builder (`registrations`)**: `GET/POST /api/events/{id}/fields/`, `PATCH/DELETE /api/events/{id}/fields/{field_id}/`, `POST /api/events/{id}/fields/reorder/`
+### Planned Endpoints (Phases 6–9)
 - **Tickets (`registrations`)**: `GET/POST /api/events/{id}/tickets/`, `PATCH/DELETE /api/events/{id}/tickets/{ticket_id}/`
 - **Public (`events` & `registrations`)**: `GET /api/public/events/{slug}/`, `POST /api/public/events/{slug}/register/`, `GET /api/public/registrations/{verification_token}/verify/`, `GET /api/public/registrations/{verification_token}/ticket-qr/`, `POST /api/public/events/{slug}/report/`
 - **Participants & Analytics (`registrations` & `dashboard`)**: `GET /api/events/{id}/registrations/`, `GET /api/events/{id}/registrations/{registration_id}/`, `GET /api/events/{id}/export/`, `GET /api/events/{id}/stats/`
@@ -323,7 +334,7 @@ erDiagram
 - [x] **Phase 2: Organization authentication, JWT rotation/blacklisting & profile management** *(Completed)*
 - [x] **Phase 3: Organization dashboard, 6-step event wizard, event CRUD & multi-image gallery** *(Completed)*
 - [x] **Phase 4: Visual landing page builder, dnd-kit + up/down reordering, 9 section types & 2 templates** *(Completed)*
-- [ ] Dynamic registration form builder
+- [x] **Phase 5: Dynamic registration form builder (11 presets, 10 field types, validation rules & live preview)** *(Completed)*
 - [ ] Ticket categories & concurrency-safe capacity
 - [ ] Publishing & public event URLs
 - [ ] Participant registration, confirmation email & QR tickets
@@ -386,9 +397,18 @@ npm run dev
   - `LandingPageBuilderTests`: starter page/section initialization, add/edit/toggle visibility/delete sections, atomic section reordering, switching between `modern_conference` and `minimal_professional` templates with custom colors & fonts, Pillow-validated builder image upload, and cross-organization isolation (`403`).
 - **Frontend (`npm run build` in `frontend/`):** Built cleanly in `4.36s` (`dist/assets/index-BCwLf-pa.js` `414.50 kB`).
 
+### Phase 5 Verified Tests
+- **Backend (`backend\venv\Scripts\python.exe backend\manage.py test config accounts organizations events dashboard registrations`):** `Ran 20 tests in 12.125s — OK`:
+  - `FormBuilderTests`: starter field seeding, 11-field catalog, dropdown option validation, CRUD/reordering, `validate_dynamic_answers` enforcement (required, email, phone, range, radio, PDF upload, unconfigured field rejection), and cross-organization isolation (`403`).
+- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `4.06s` (`dist/assets/index-n36XjEKs.js` `433.48 kB`).
+
 ---
 
 ## L. Development Changelog
+
+### v0.5.0 — Phase 5: Dynamic Registration Form Builder (2026-12-10)
+- **Backend:** Added `registrations.RegistrationField` + migration `0001`, 11-preset catalog, `validate_dynamic_answers()`, field CRUD/catalog/reorder endpoints, and automated tests.
+- **Frontend:** Built `formBuilderService.js`, `DynamicFormRenderer` (all 10 field types + client validation), `FieldEditorPanel`, and `FormBuilderPage` (`dnd-kit` + up/down ordering + live validation preview).
 
 ### v0.4.0 — Phase 4: Visual Landing Page Builder & Templates (2026-12-10)
 - **Backend:** Added `events.EventPage` and `events.PageSection` + migration `0002`, `events/services.py`, theme/section serializers, page/section/reorder/builder-upload endpoints, and automated tests.

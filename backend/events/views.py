@@ -51,10 +51,13 @@ class EventListCreateView(APIView):
         return Response(serializer.data)
 
     def post(self, request):
+        from registrations.services import ensure_default_registration_fields
+
         serializer = EventSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         event = serializer.save(organization=request.user.organization)
         ensure_default_event_page(event)
+        ensure_default_registration_fields(event)
         return Response(
             EventSerializer(event, context={'request': request}).data,
             status=status.HTTP_201_CREATED,

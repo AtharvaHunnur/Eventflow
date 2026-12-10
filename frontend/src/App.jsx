@@ -14,6 +14,7 @@ import CreateEventPage from './pages/CreateEventPage';
 import EditEventPage from './pages/EditEventPage';
 import EventDetailPage from './pages/EventDetailPage';
 import LandingPageBuilderPage from './pages/LandingPageBuilderPage';
+import FormBuilderPage from './pages/FormBuilderPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 export default function App() {
@@ -37,6 +38,7 @@ export default function App() {
                 <Route path="/events/create" element={<CreateEventPage />} />
                 <Route path="/events/:id" element={<EventDetailPage />} />
                 <Route path="/events/:id/builder" element={<LandingPageBuilderPage />} />
+                <Route path="/events/:id/form-builder" element={<FormBuilderPage />} />
                 <Route path="/events/:id/edit" element={<EditEventPage />} />
               </Route>
             </Route>
