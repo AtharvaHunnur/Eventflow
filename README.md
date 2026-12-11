@@ -89,7 +89,7 @@ EventManagement/
         ├── main.jsx
         ├── App.jsx               # BrowserRouter with Public, Auth, Protected Organization, Event Workspace & Admin routes, 404
         ├── index.css
-        ├── utils/                # tokenStorage.js, errorUtils.js
+        ├── utils/                # tokenStorage.js, errorUtils.js, dateUtils.js
         ├── services/             # api.js, authService.js, eventService.js, builderService.js, formBuilderService.js, ticketService.js, participantService.js, publicService.js, dashboardService.js, adminService.js
         ├── context/              # AuthContext.jsx, ToastContext.jsx
         ├── routes/               # ProtectedRoute.jsx
@@ -473,12 +473,17 @@ To populate a ready-to-demo organization, published event (`/event/techfest-2027
   - `PlatformAdminTests`: ordinary organization blocked (`403`) from `/api/admin/*`, admin overview counts, event takedown removing public visibility (`404`), and organization deactivation blocking org API access (`403`).
 - **Demo Seeder & Static Collection:** Verified `python manage.py seed_demo` and `python manage.py collectstatic --noinput` (`154 static files copied`).
 - **Live Local HTTP End-to-End Smoke Test:** Started Django `runserver` on `127.0.0.1:8011` and verified `GET /api/health/` (`ok`), `GET /api/public/events/techfest-2027/`, `POST /api/auth/login/` (`demo@technova.org`), and `GET /api/dashboard/` (`total_events=1`, `total_registrations=2`).
-- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `8.85s` (`dist/assets/index-CKrOigh6.js` `912.77 kB`) after adding `/django-admin` and `/static` Vite dev proxies.
-- **Latest Full Backend Run:** `Ran 26 tests in 20.578s — OK` (including `PublicEventDirectoryTests`).
+- **Frontend (`npm run build` in `frontend/`):** Built cleanly in `9.33s` (`dist/assets/index-YKUcOm2H.js` `913.65 kB`) after adding timezone-aware `datetime-local` UTC conversion (`dateUtils.js`).
+- **Latest Full Backend Run:** `Ran 26 tests in 23.036s — OK` (including `PublicEventDirectoryTests`, `System check identified no issues`).
 
 ---
 
 ## L. Development Changelog
+
+### v1.2.1 — Timezone-Aware Registration Windows & Deployment Fixes (2026-12-11)
+- **UTC / Local Timezone Conversion (`dateUtils.js`):** Added `utcIsoToLocalInput()`, `localInputToUtcIso()`, and `getLocalTimezoneName()` in `frontend/src/utils/dateUtils.js` and wired them into `TicketManagementPage.jsx` and `EventWizard.jsx` so browser `datetime-local` inputs convert cleanly between the organizer's local timezone and Django UTC (`TIME_ZONE = 'UTC'`, `USE_TZ = True`).
+- **Public Registration Window Clarity:** Updated `PublicEventPage.jsx` so if a published event's registration window has not started yet, the notice displays the formatted local opening date and time.
+- **Production Database & Build Fixes:** Enabled `conn_health_checks=True` in `backend/config/settings.py` for Neon serverless PostgreSQL pooler stability and ensured `README.md` reflects verified production builds and tests.
 
 ### v1.2.0 — Unified Login, Public Events Directory & Database Portal Proxy (2026-12-10)
 - **Unified Login:** Updated `POST /api/auth/login/` and `LoginPage.jsx` so organizations and platform administrators sign in from `/login` and automatically route to `/dashboard` or `/admin`.
@@ -531,5 +536,6 @@ To populate a ready-to-demo organization, published event (`/event/techfest-2027
 3. **Opaque QR Verification Token:** QR codes encode a non-PII verification URL (`/verify/<verification_token>`) so scanning never leaks personal participant details.
 4. **JWT Transport:** Access/refresh tokens are issued via DRF SimpleJWT; refresh rotation and blacklisting on logout are enabled to mitigate replay risk.
 
-#   E v e n t f l o w  
+#   E v e n t f l o w 
+ 
  

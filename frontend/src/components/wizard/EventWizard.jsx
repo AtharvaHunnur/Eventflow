@@ -5,6 +5,7 @@ import Card from '../ui/Card';
 import Input from '../ui/Input';
 import Select from '../ui/Select';
 import Textarea from '../ui/Textarea';
+import { localInputToUtcIso, utcIsoToLocalInput } from '../../utils/dateUtils';
 
 const STEPS = [
   { id: 1, title: 'Basic Info', desc: 'Title, category & URL slug' },
@@ -32,11 +33,6 @@ const MODE_OPTIONS = [
   { value: 'hybrid', label: 'Hybrid' },
 ];
 
-function toDatetimeLocalValue(isoString) {
-  if (!isoString) return '';
-  return isoString.slice(0, 16);
-}
-
 export default function EventWizard({
   initialEvent = null,
   organization = null,
@@ -55,8 +51,8 @@ export default function EventWizard({
     start_time: initialEvent?.start_time?.slice(0, 5) || '09:00',
     end_time: initialEvent?.end_time?.slice(0, 5) || '17:00',
     max_capacity: initialEvent?.max_capacity ?? 100,
-    registration_start: toDatetimeLocalValue(initialEvent?.registration_start),
-    registration_end: toDatetimeLocalValue(initialEvent?.registration_end),
+    registration_start: utcIsoToLocalInput(initialEvent?.registration_start),
+    registration_end: utcIsoToLocalInput(initialEvent?.registration_end),
     mode: initialEvent?.mode || 'offline',
     venue_name: initialEvent?.venue_name || '',
     venue_address: initialEvent?.venue_address || '',
@@ -185,8 +181,12 @@ export default function EventWizard({
     payload.append('start_time', form.start_time.length === 5 ? `${form.start_time}:00` : form.start_time);
     payload.append('end_time', form.end_time.length === 5 ? `${form.end_time}:00` : form.end_time);
     payload.append('max_capacity', String(form.max_capacity));
-    if (form.registration_start) payload.append('registration_start', form.registration_start);
-    if (form.registration_end) payload.append('registration_end', form.registration_end);
+    if (form.registration_start || isEdit) {
+      payload.append('registration_start', localInputToUtcIso(form.registration_start));
+    }
+    if (form.registration_end || isEdit) {
+      payload.append('registration_end', localInputToUtcIso(form.registration_end));
+    }
     payload.append('mode', form.mode);
     payload.append('venue_name', form.venue_name.trim());
     payload.append('venue_address', form.venue_address.trim());

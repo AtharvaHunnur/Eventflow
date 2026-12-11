@@ -13,10 +13,11 @@ import { useToast } from '../context/ToastContext';
 import { eventService } from '../services/eventService';
 import { ticketService } from '../services/ticketService';
 import { parseApiError } from '../utils/errorUtils';
-
-function toDatetimeLocal(iso) {
-  return iso ? iso.slice(0, 16) : '';
-}
+import {
+  getLocalTimezoneName,
+  localInputToUtcIso,
+  utcIsoToLocalInput,
+} from '../utils/dateUtils';
 
 export default function TicketManagementPage() {
   const { id } = useParams();
@@ -55,8 +56,8 @@ export default function TicketManagementPage() {
       setTickets(tix);
       setCapacityForm({
         max_capacity: ev.max_capacity,
-        registration_start: toDatetimeLocal(ev.registration_start),
-        registration_end: toDatetimeLocal(ev.registration_end),
+        registration_start: utcIsoToLocalInput(ev.registration_start),
+        registration_end: utcIsoToLocalInput(ev.registration_end),
       });
     } catch (err) {
       toast.error(parseApiError(err, 'Failed to load tickets.').message);
@@ -80,10 +81,15 @@ export default function TicketManagementPage() {
     try {
       const payload = new FormData();
       payload.append('max_capacity', String(capacityForm.max_capacity));
-      payload.append('registration_start', capacityForm.registration_start || '');
-      payload.append('registration_end', capacityForm.registration_end || '');
+      payload.append('registration_start', localInputToUtcIso(capacityForm.registration_start));
+      payload.append('registration_end', localInputToUtcIso(capacityForm.registration_end));
       const updated = await eventService.updateEvent(id, payload);
       setEvent(updated);
+      setCapacityForm({
+        max_capacity: updated.max_capacity,
+        registration_start: utcIsoToLocalInput(updated.registration_start),
+        registration_end: utcIsoToLocalInput(updated.registration_end),
+      });
       toast.success('Event capacity and registration window updated.');
     } catch (err) {
       toast.error(parseApiError(err, 'Failed to save capacity settings.').message);
@@ -201,6 +207,7 @@ export default function TicketManagementPage() {
               <Input
                 label="Registration Opens"
                 type="datetime-local"
+                helperText={`Uses your local timezone (${getLocalTimezoneName()}). Leave blank to open immediately.`}
                 value={capacityForm.registration_start}
                 onChange={(e) =>
                   setCapacityForm({ ...capacityForm, registration_start: e.target.value })
@@ -209,6 +216,7 @@ export default function TicketManagementPage() {
               <Input
                 label="Registration Closes"
                 type="datetime-local"
+                helperText="Leave blank to keep open until event capacity is reached."
                 value={capacityForm.registration_end}
                 onChange={(e) =>
                   setCapacityForm({ ...capacityForm, registration_end: e.target.value })
